@@ -27,6 +27,25 @@ describe('authentication', () => {
 		expect(response.headers.get('location')).toBe('/');
 	});
 
+	it('serves the dashboard shell when signed in', async () => {
+		const user = await createUser('dashboard@example.com');
+		const cookie = await createSessionCookie(user.id);
+
+		const response = await worker.fetch(
+			testRequest('/dashboard', cookie),
+			testEnv,
+			createExecutionContext(),
+		);
+		expect(response.status).toBe(200);
+		expect(response.headers.get('content-type')).toContain('text/html');
+
+		const html = await response.text();
+		expect(html).toContain('id="reminder-form"');
+		expect(html).toContain('href="#channels"');
+		expect(html).toContain('Delivery schedule');
+		expect(html).toContain('id="delete-account"');
+	});
+
 	it('treats expired sessions as signed out and deletes them', async () => {
 		const user = await createUser('expired@example.com');
 		const cookie = await createSessionCookie(user.id, -1000);

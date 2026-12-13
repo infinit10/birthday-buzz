@@ -4,6 +4,7 @@ import { errorJson, html, redirect } from './lib/http';
 import { sendScheduledReminders } from './lib/scheduler';
 import { handleGoogleCallback, handleGoogleStart, handleLogout } from './routes/auth';
 import { handleAccount, handleExport } from './routes/account';
+import { handleAdminRewrap } from './routes/admin';
 import { handleChannels } from './routes/channels';
 import { handleMe } from './routes/me';
 import { handleReminders } from './routes/reminders';
@@ -82,6 +83,10 @@ export default {
 
 			if (path === '/api/account/export') {
 				return handleExport(request, env);
+			}
+
+			if (path === '/api/admin/rewrap-credentials') {
+				return handleAdminRewrap(request, env);
 			}
 
 			if (path.startsWith('/api/')) {

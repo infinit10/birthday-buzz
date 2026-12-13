@@ -1,7 +1,9 @@
 import Env from '../interfaces/env.interface';
 import { decryptJson, encryptJson } from './crypto';
+import { nowIso } from './db';
 import { ChannelConfig, ChannelType, OutboundMessage, ProviderCredentials, isChannelType } from '../providers/types';
 import { getProvider } from '../providers';
+import { logEvent } from './log';
 import { normalizePhoneE164, safeJsonParse, trimmedString } from './validate';
 
 export interface ChannelRow {
@@ -72,11 +74,127 @@ export async function decryptCredentials(
 	env: Env,
 	row: ChannelRow,
 ): Promise<ProviderCredentials> {
-	return decryptJson<ProviderCredentials>(
-		env.ENCRYPTION_KEY,
-		row.credentials_enc,
-		channelAad(row),
-	);
+	const aad = channelAad(row);
+
+	try {
+		return await decryptJson<ProviderCredentials>(
+			env.ENCRYPTION_KEY,
+			row.credentials_enc,
+			aad,
+		);
+	} catch (error) {
+		if (!env.ENCRYPTION_KEY_PREVIOUS) throw error;
+
+		// The row was written before a key rotation. Decrypt with the old key,
+		// then rewrite it under the current one so the old key can eventually
+		// be removed.
+		const credentials = await decryptJson<ProviderCredentials>(
+			env.ENCRYPTION_KEY_PREVIOUS,
+			row.credentials_enc,
+			aad,
+		);
+		await rewrapChannelCredentials(env, row, credentials);
+		return credentials;
+	}
+}
+
+async function rewrapChannelCredentials(
+	env: Env,
+	row: ChannelRow,
+	credentials: ProviderCredentials,
+): Promise<void> {
+	try {
+		const encrypted = await encryptCredentials(env, credentials, row);
+		const result = await env.DB.prepare(
+			`UPDATE channels
+			 SET credentials_enc = ?, updated_at = ?
+			 WHERE id = ? AND user_id = ? AND credentials_enc = ?`,
+		)
+			.bind(encrypted, nowIso(), row.id, row.user_id, row.credentials_enc)
+			.run();
+
+		if (result.meta.changes) {
+			logEvent('info', 'credential_rewrapped', { channelId: row.id });
+		}
+	} catch (error) {
+		// Never fail a send because the opportunistic rewrite failed; the old
+		// key is still configured and the bulk endpoint can retry it.
+		logEvent('warn', 'credential_rewrap_failed', {
+			channelId: row.id,
+			error: error instanceof Error ? error.message : 'unknown',
+		});
+	}
+}
+
+export interface RewrapSummary {
+	total: number;
+	rewrapped: number;
+	failed: number;
+}
+
+/**
+ * Rewrites every channel ciphertext under the current key. Rows already using
+ * the current key are left untouched. Used to retire `ENCRYPTION_KEY_PREVIOUS`.
+ */
+export async function rewrapAllChannelCredentials(env: Env): Promise<RewrapSummary> {
+	const rows = await env.DB.prepare('SELECT * FROM channels ORDER BY created_at').all<ChannelRow>();
+	const summary: RewrapSummary = {
+		total: rows.results?.length ?? 0,
+		rewrapped: 0,
+		failed: 0,
+	};
+
+	for (const row of rows.results ?? []) {
+		const aad = channelAad(row);
+
+		try {
+			await decryptJson<ProviderCredentials>(
+				env.ENCRYPTION_KEY,
+				row.credentials_enc,
+				aad,
+			);
+			continue;
+		} catch {
+			// Fall through to the previous key.
+		}
+
+		if (!env.ENCRYPTION_KEY_PREVIOUS) {
+			summary.failed += 1;
+			continue;
+		}
+
+		try {
+			const credentials = await decryptJson<ProviderCredentials>(
+				env.ENCRYPTION_KEY_PREVIOUS,
+				row.credentials_enc,
+				aad,
+			);
+			const encrypted = await encryptCredentials(env, credentials, row);
+			const result = await env.DB.prepare(
+				`UPDATE channels
+				 SET credentials_enc = ?, updated_at = ?
+				 WHERE id = ? AND user_id = ? AND credentials_enc = ?`,
+			)
+				.bind(encrypted, nowIso(), row.id, row.user_id, row.credentials_enc)
+				.run();
+
+			if (result.meta.changes) {
+				summary.rewrapped += 1;
+			} else {
+				// A concurrent request already rotated this row.
+				summary.failed += 1;
+			}
+		} catch (error) {
+			summary.failed += 1;
+			logEvent('warn', 'credential_rewrap_failed', {
+				channelId: row.id,
+				error: error instanceof Error ? error.message : 'unknown',
+			});
+		}
+	}
+
+	logEvent('info', 'credential_rewrap_run', { ...summary });
+	return summary;
 }
 
 type CredentialParseResult =

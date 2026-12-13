@@ -2,7 +2,7 @@ import { createExecutionContext, env } from 'cloudflare:test';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import worker from '../src/index';
 import type Env from '../src/interfaces/env.interface';
-import { encryptJson } from '../src/lib/crypto';
+import { encryptCredentials } from '../src/lib/channels';
 import { newId } from '../src/lib/db';
 import { checkRateLimit } from '../src/lib/rateLimit';
 import { logEvent } from '../src/lib/log';
@@ -37,7 +37,11 @@ describe('rate limiting', () => {
 		const user = await createUser('ratelimit@example.com');
 		const cookie = await createSessionCookie(user.id);
 		const channelId = newId();
-		const encrypted = await encryptJson(env.ENCRYPTION_KEY, { botToken: TOKEN });
+		const encrypted = await encryptCredentials(
+			testEnv,
+			{ botToken: TOKEN },
+			{ id: channelId, user_id: user.id, type: 'telegram', recipient: '12345' },
+		);
 		await env.DB.prepare(
 			`INSERT INTO channels
 			 (id, user_id, type, label, recipient, credentials_enc, status)

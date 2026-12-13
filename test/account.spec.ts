@@ -2,7 +2,7 @@ import { createExecutionContext, env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import worker from '../src/index';
 import type Env from '../src/interfaces/env.interface';
-import { encryptJson } from '../src/lib/crypto';
+import { encryptCredentials } from '../src/lib/channels';
 import { newId } from '../src/lib/db';
 import { createSessionCookie, createUser, testRequest } from './helpers';
 
@@ -22,7 +22,11 @@ describe('account API', () => {
 			.run();
 
 		const channelId = newId();
-		const encrypted = await encryptJson(env.ENCRYPTION_KEY, { botToken: 'secret-token' });
+		const encrypted = await encryptCredentials(
+			testEnv,
+			{ botToken: 'secret-token' },
+			{ id: channelId, user_id: user.id, type: 'telegram', recipient: '12345' },
+		);
 		await env.DB.prepare(
 			`INSERT INTO channels
 			 (id, user_id, type, label, recipient, credentials_enc, status)

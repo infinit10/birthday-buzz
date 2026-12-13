@@ -12,7 +12,9 @@ their own messaging credentials (BYOK) for Telegram or WhatsApp.
 - Send daily reminders through a pluggable messaging provider.
 - Per-user Telegram bot (BYOK), Twilio WhatsApp and Meta WhatsApp Cloud channels.
 - Google sign-in, hourly per-timezone scheduling and delivery tracking.
-- Encrypted-at-rest channel credentials with test sends.
+- Encrypted-at-rest channel credentials with test sends. Ciphertexts are bound
+  to their channel row with AES-GCM additional authenticated data, so a blob
+  copied to another row or tenant fails to decrypt.
 - Account data export, account deletion and a published privacy policy.
 
 ## Tech Stack
@@ -133,6 +135,10 @@ third-party providers involved and how credentials are protected.
   credentials, deliveries, OAuth links, sessions and rate-limit counters.
 - Channel test sends, connect attempts and Telegram chat discovery are
   rate-limited in D1 to prevent runaway API usage.
+- Channel credentials are encrypted with AES-256-GCM. Each ciphertext is bound
+  to `(channel id, user id, type, recipient)` as additional authenticated data,
+  so copying a `credentials_enc` value between rows invalidates it. Payloads
+  use a versioned `v2.` format.
 - Logs are emitted as single-line JSON with token/secret fields redacted.
 
 ## Environment

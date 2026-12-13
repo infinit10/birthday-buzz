@@ -1,7 +1,7 @@
 const ENCODER = new TextEncoder();
 const DECODER = new TextDecoder();
 
-const ENCRYPTION_VERSION = 'v1';
+const ENCRYPTION_VERSION = 'v2';
 const IV_BYTES = 12;
 const KEY_BYTES = 32;
 
@@ -64,14 +64,27 @@ async function importEncryptionKey(base64Key: string): Promise<CryptoKey> {
 
 /**
  * Encrypts a JSON-serialisable value with AES-GCM.
- * Stored format: `v1.<iv base64url>.<ciphertext base64url>`.
+ * Stored format: `v2.<iv base64url>.<ciphertext base64url>`.
+ *
+ * `aad` is authenticated but not stored. Callers use it to bind a ciphertext
+ * to the row it belongs to, so moving the blob to another row fails decryption.
  */
-export async function encryptJson(base64Key: string, value: unknown): Promise<string> {
+export async function encryptJson(
+	base64Key: string,
+	value: unknown,
+	aad?: string,
+): Promise<string> {
 	const key = await importEncryptionKey(base64Key);
 	const iv = new Uint8Array(IV_BYTES);
 	crypto.getRandomValues(iv);
 	const plaintext = ENCODER.encode(JSON.stringify(value));
-	const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plaintext);
+	const algorithm: {
+		name: 'AES-GCM';
+		iv: Uint8Array;
+		additionalData?: Uint8Array;
+	} = { name: 'AES-GCM', iv };
+	if (aad) algorithm.additionalData = ENCODER.encode(aad);
+	const ciphertext = await crypto.subtle.encrypt(algorithm, key, plaintext);
 	return [
 		ENCRYPTION_VERSION,
 		bytesToBase64Url(iv),
@@ -79,7 +92,11 @@ export async function encryptJson(base64Key: string, value: unknown): Promise<st
 	].join('.');
 }
 
-export async function decryptJson<T>(base64Key: string, payload: string): Promise<T> {
+export async function decryptJson<T>(
+	base64Key: string,
+	payload: string,
+	aad?: string,
+): Promise<T> {
 	const [version, ivPart, ciphertextPart] = payload.split('.');
 	if (version !== ENCRYPTION_VERSION || !ivPart || !ciphertextPart) {
 		throw new Error('Unsupported encrypted payload');
@@ -88,6 +105,15 @@ export async function decryptJson<T>(base64Key: string, payload: string): Promis
 	const key = await importEncryptionKey(base64Key);
 	const iv = base64UrlToBytes(ivPart);
 	const ciphertext = base64UrlToBytes(ciphertextPart);
-	const plaintext = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ciphertext);
+	const algorithm: {
+		name: 'AES-GCM';
+		iv: Uint8Array;
+		additionalData?: Uint8Array;
+	} = { name: 'AES-GCM', iv };
+	// A v2 ciphertext is always bound to its AAD when one is supplied.
+	if (aad) {
+		algorithm.additionalData = ENCODER.encode(aad);
+	}
+	const plaintext = await crypto.subtle.decrypt(algorithm, key, ciphertext);
 	return JSON.parse(DECODER.decode(plaintext)) as T;
 }

@@ -43,18 +43,40 @@ export function serializeChannel(row: ChannelRow): PublicChannel {
 	};
 }
 
+/**
+ * Additional authenticated data for a channel ciphertext. Binding to the row's
+ * id and immutable attributes means a copied `credentials_enc` value cannot be
+ * decrypted in another row (or another tenant's row).
+ */
+export function channelAad(
+	channel: Pick<ChannelRow, 'id' | 'user_id' | 'type' | 'recipient'>,
+): string {
+	return JSON.stringify([
+		'birthdaybuzz-channel',
+		channel.id,
+		channel.user_id,
+		channel.type,
+		channel.recipient,
+	]);
+}
+
 export async function encryptCredentials(
 	env: Env,
 	credentials: ProviderCredentials,
+	channel: Pick<ChannelRow, 'id' | 'user_id' | 'type' | 'recipient'>,
 ): Promise<string> {
-	return encryptJson(env.ENCRYPTION_KEY, credentials);
+	return encryptJson(env.ENCRYPTION_KEY, credentials, channelAad(channel));
 }
 
 export async function decryptCredentials(
 	env: Env,
 	row: ChannelRow,
 ): Promise<ProviderCredentials> {
-	return decryptJson<ProviderCredentials>(env.ENCRYPTION_KEY, row.credentials_enc);
+	return decryptJson<ProviderCredentials>(
+		env.ENCRYPTION_KEY,
+		row.credentials_enc,
+		channelAad(row),
+	);
 }
 
 type CredentialParseResult =

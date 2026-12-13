@@ -10,8 +10,9 @@ application where every user brings their own messaging credentials (BYOK).
 
 - Store birthday reminders in Cloudflare D1.
 - Send daily reminders through a pluggable messaging provider.
-- Per-user Telegram bot (BYOK) and WhatsApp (BYOK) channels _(in progress)_.
+- Per-user Telegram bot (BYOK); WhatsApp (BYOK) channels _(in progress)_.
 - Google sign-in, isolated per-user data and hourly scheduling _(scheduling in progress)_.
+- Encrypted-at-rest channel credentials with test sends.
 
 ## Tech Stack
 
@@ -74,6 +75,17 @@ Migrations live in `migrations/` and are applied with Wrangler:
 npm run db:migrate:local    # local D1
 npm run db:migrate:remote   # production D1
 ```
+
+## Connecting Telegram (BYOK)
+
+1. Create a bot with [@BotFather](https://t.me/BotFather) and copy its token.
+2. Open the new bot in Telegram and send it `/start`.
+3. Sign in to BirthdayBuzz, open the dashboard, paste the token and click
+   **Find my chat** (or enter the chat ID manually).
+4. Click **Connect Telegram**, then **Send test** to verify delivery.
+
+Bot tokens are encrypted with `ENCRYPTION_KEY` before being written to D1 and
+are never returned by the API.
 
 ## Environment
 

@@ -3,6 +3,7 @@ import { sendNotification } from './handler';
 import { getSessionUser } from './lib/auth';
 import { errorJson, html, redirect } from './lib/http';
 import { handleGoogleCallback, handleGoogleStart, handleLogout } from './routes/auth';
+import { handleChannels } from './routes/channels';
 import { handleMe } from './routes/me';
 import { handleReminders } from './routes/reminders';
 
@@ -62,6 +63,10 @@ export default {
 
 			if (path === '/api/reminders' || path.startsWith('/api/reminders/')) {
 				return handleReminders(request, env);
+			}
+
+			if (path === '/api/channels' || path.startsWith('/api/channels/')) {
+				return handleChannels(request, env);
 			}
 
 			if (path.startsWith('/api/')) {

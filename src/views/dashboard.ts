@@ -41,6 +41,24 @@ export default `<!DOCTYPE html>
     .row-actions .delete { color: var(--danger); border-color: #f1c0bb; }
     .empty { color: var(--muted); padding: 18px 0 4px; }
     .placeholder { color: var(--muted); font-size: .92em; }
+    .steps { margin: 0 0 16px; padding-left: 22px; color: var(--muted); font-size: .9em; display: grid; gap: 6px; }
+    .steps code { background: #f1f6fa; border: 1px solid #e1eaf2; border-radius: 4px; padding: 1px 5px; color: var(--text); }
+    .steps a { color: var(--blue); }
+    form.channel-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; }
+    form.channel-form .wide { grid-column: 1 / -1; }
+    .discover-row { display: flex; gap: 10px; align-items: center; }
+    .discover-row select { max-width: 280px; }
+    .channel-list { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 10px; }
+    .channel-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid #e1eaf2; border-radius: 8px; padding: 12px 14px; }
+    .channel-title { font-weight: 600; }
+    .channel-meta { color: var(--muted); font-size: .85em; overflow-wrap: anywhere; }
+    .badge { display: inline-block; font-size: .72em; text-transform: uppercase; letter-spacing: .05em; border-radius: 999px; padding: 2px 8px; margin-left: 8px; }
+    .badge.active { background: #e6f4ea; color: #1e7b34; }
+    .badge.invalid { background: #fdecea; color: var(--danger); }
+    .badge.unverified { background: #fff4e5; color: #8a5300; }
+    .channel-status { margin-top: 12px; font-size: .9em; color: var(--muted); }
+    .channel-status.error { color: var(--danger); }
+    .channel-status.success { color: #1e7b34; }
     #toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: #1f3b4d; color: #fff; padding: 10px 18px; border-radius: 8px; opacity: 0; pointer-events: none; transition: opacity .25s ease; z-index: 10; }
     #toast.show { opacity: 1; }
     #toast.error { background: var(--danger); }
@@ -102,7 +120,36 @@ export default `<!DOCTYPE html>
 
     <section>
       <h2>Delivery channels</h2>
-      <p class="placeholder">Telegram and WhatsApp (BYOK) channel setup is coming next. Your reminders are already saved to your account.</p>
+      <p class="hint">Bring your own Telegram bot. WhatsApp (BYOK) is coming in a later release.</p>
+
+      <ol class="steps">
+        <li>Open <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer">@BotFather</a>, send <code>/newbot</code> and copy the bot token.</li>
+        <li>Open your new bot in Telegram and send it <code>/start</code>.</li>
+        <li>Paste the token below and click “Find my chat”, or enter your chat ID manually.</li>
+      </ol>
+
+      <form class="channel-form" id="telegram-form" autocomplete="off">
+        <label class="wide">Bot token
+          <input name="botToken" id="bot-token" type="password" placeholder="123456789:ABC…" required />
+        </label>
+        <div class="wide discover-row">
+          <button class="secondary" type="button" id="discover-button">Find my chat</button>
+          <select id="chat-select" hidden></select>
+        </div>
+        <label>Chat ID
+          <input name="recipient" id="chat-id" placeholder="123456789" required />
+        </label>
+        <label>Label (optional)
+          <input name="label" id="channel-label" maxlength="60" placeholder="My Telegram" />
+        </label>
+        <div class="form-actions">
+          <button class="primary" type="submit" id="connect-button">Connect Telegram</button>
+        </div>
+      </form>
+
+      <p class="empty" id="channel-empty" hidden>No channels connected yet.</p>
+      <ul class="channel-list" id="channel-list"></ul>
+      <div id="channel-status" class="channel-status"></div>
     </section>
   </main>
 
@@ -278,12 +325,195 @@ export default `<!DOCTYPE html>
       render();
     }
 
+    const channelState = { channels: [] };
+    const telegramForm = document.getElementById('telegram-form');
+    const botTokenEl = document.getElementById('bot-token');
+    const chatSelectEl = document.getElementById('chat-select');
+    const chatIdEl = document.getElementById('chat-id');
+    const channelLabelEl = document.getElementById('channel-label');
+    const discoverButton = document.getElementById('discover-button');
+    const channelListEl = document.getElementById('channel-list');
+    const channelEmptyEl = document.getElementById('channel-empty');
+    const channelStatusEl = document.getElementById('channel-status');
+
+    function setChannelStatus(message, kind = '') {
+      channelStatusEl.textContent = message || '';
+      channelStatusEl.className = 'channel-status' + (kind ? ' ' + kind : '');
+    }
+
+    function channelTypeLabel(type) {
+      if (type === 'telegram') return 'Telegram';
+      if (type === 'whatsapp_twilio') return 'WhatsApp (Twilio)';
+      if (type === 'whatsapp_meta') return 'WhatsApp (Meta)';
+      return type;
+    }
+
+    function renderChannels() {
+      channelListEl.replaceChildren();
+      channelEmptyEl.hidden = channelState.channels.length > 0;
+
+      for (const channel of channelState.channels) {
+        const item = document.createElement('li');
+
+        const main = document.createElement('div');
+        main.className = 'reminder-main';
+
+        const title = document.createElement('div');
+        title.className = 'channel-title';
+        title.textContent = channel.label;
+
+        const badge = document.createElement('span');
+        badge.className = 'badge ' + channel.status;
+        badge.textContent = channel.status;
+        title.append(badge);
+
+        const meta = document.createElement('div');
+        meta.className = 'channel-meta';
+        meta.textContent = channelTypeLabel(channel.type) + ' · ' + channel.recipient;
+
+        main.append(title, meta);
+
+        if (channel.lastError) {
+          const error = document.createElement('div');
+          error.className = 'channel-meta';
+          error.style.color = 'var(--danger)';
+          error.textContent = channel.lastError;
+          main.append(error);
+        }
+
+        const actions = document.createElement('div');
+        actions.className = 'row-actions';
+
+        const test = document.createElement('button');
+        test.type = 'button';
+        test.className = 'edit';
+        test.textContent = 'Send test';
+        test.addEventListener('click', () => testChannel(channel, test));
+
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'delete';
+        remove.textContent = 'Remove';
+        remove.addEventListener('click', () => removeChannel(channel));
+
+        actions.append(test, remove);
+        item.append(main, actions);
+        channelListEl.append(item);
+      }
+    }
+
+    async function loadChannels() {
+      const data = await api('/api/channels');
+      channelState.channels = data.channels;
+      renderChannels();
+    }
+
+    async function testChannel(channel, button) {
+      button.disabled = true;
+      setChannelStatus('Sending a test message to ' + channel.label + '…');
+      try {
+        const result = await api('/api/channels/' + encodeURIComponent(channel.id) + '/test', {
+          method: 'POST',
+          body: '{}',
+        });
+        if (result.ok) {
+          setChannelStatus('Test message sent. Check ' + channel.label + '.', 'success');
+          toast('Test message sent');
+        } else {
+          setChannelStatus(result.error || 'Test message failed', 'error');
+        }
+        await loadChannels();
+      } catch (error) {
+        setChannelStatus(error.message, 'error');
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function removeChannel(channel) {
+      if (!confirm('Remove the ' + channel.label + ' channel?')) return;
+      try {
+        await api('/api/channels/' + encodeURIComponent(channel.id), { method: 'DELETE' });
+        toast('Channel removed');
+        await loadChannels();
+      } catch (error) {
+        setChannelStatus(error.message, 'error');
+      }
+    }
+
+    discoverButton.addEventListener('click', async () => {
+      const botToken = botTokenEl.value.trim();
+      if (!botToken) {
+        setChannelStatus('Paste your bot token first.', 'error');
+        return;
+      }
+
+      discoverButton.disabled = true;
+      setChannelStatus('Looking for recent messages to your bot…');
+      try {
+        const data = await api('/api/channels/telegram/discover', {
+          method: 'POST',
+          body: JSON.stringify({ botToken }),
+        });
+
+        chatSelectEl.replaceChildren();
+        if (!data.chats.length) {
+          chatSelectEl.hidden = true;
+          setChannelStatus(
+            'No chats found. Open your bot in Telegram, send /start, then try again — or paste your chat ID manually.',
+            'error',
+          );
+          return;
+        }
+
+        for (const chat of data.chats) {
+          const option = document.createElement('option');
+          option.value = chat.chatId;
+          option.textContent = chat.name + ' (' + chat.chatId + ')';
+          chatSelectEl.append(option);
+        }
+        chatSelectEl.hidden = false;
+        chatIdEl.value = data.chats[0].chatId;
+        setChannelStatus('Found ' + data.chats.length + ' chat(s). Pick one and connect.', 'success');
+      } catch (error) {
+        setChannelStatus(error.message, 'error');
+      } finally {
+        discoverButton.disabled = false;
+      }
+    });
+
+    chatSelectEl.addEventListener('change', () => {
+      chatIdEl.value = chatSelectEl.value;
+    });
+
+    telegramForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      try {
+        await api('/api/channels', {
+          method: 'POST',
+          body: JSON.stringify({
+            type: 'telegram',
+            label: channelLabelEl.value,
+            credentials: { botToken: botTokenEl.value.trim() },
+            recipient: chatIdEl.value.trim(),
+          }),
+        });
+        telegramForm.reset();
+        chatSelectEl.hidden = true;
+        setChannelStatus('');
+        toast('Telegram connected');
+        await loadChannels();
+      } catch (error) {
+        setChannelStatus(error.message, 'error');
+      }
+    });
+
     async function init() {
       try {
         const me = await api('/api/me');
         document.getElementById('user-label').textContent =
           me.user.name ? me.user.name + ' (' + me.user.email + ')' : me.user.email;
-        await loadReminders();
+        await Promise.all([loadReminders(), loadChannels()]);
       } catch (error) {
         toast(error.message, true);
       }

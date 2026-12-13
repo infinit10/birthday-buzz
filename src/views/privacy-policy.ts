@@ -78,55 +78,66 @@ export default `<!DOCTYPE html>
 
   <div class="container">
     <h1>Privacy Policy</h1>
-    <p><strong>Last updated:</strong> April 13, 2025</p>
+    <p><strong>Last updated:</strong> December 13, 2026</p>
 
-    <p><strong>BirthdayBuzz</strong> is a lightweight application that connects with your Google Calendar to fetch
-      events and sends them to your configured Telegram bot. We are committed to protecting your privacy and ensuring
-      that your data remains secure.</p>
+    <p><strong>BirthdayBuzz</strong> is a small, self-hosted birthday reminder application. You sign in with Google,
+      add the birthdays you care about, and connect your own messaging account so BirthdayBuzz can send you a reminder
+      on the day. This page explains what is stored and who processes it.</p>
 
-    <h2>No Data Storage</h2>
-    <p>BirthdayBuzz does not store, log, or share any data. All operations are performed in-memory and data is processed
-      temporarily only for the purpose of fetching calendar events and sending them via Telegram.</p>
-
-    <h2>User-Managed Cloudflare Worker</h2>
-    <p>The Cloudflare Worker that powers BirthdayBuzz is entirely managed by you, the individual user. This means:</p>
+    <h2>What We Store</h2>
+    <p>BirthdayBuzz stores only the data needed to run the service:</p>
     <ul>
-      <li>You deploy and control the worker on your own Cloudflare account.</li>
-      <li>All credentials, tokens, and configurations are handled within your private environment.</li>
+      <li>Your Google account ID, e-mail address, display name and avatar URL.</li>
+      <li>The birthday reminders you create (name, month, day, optional year and notes).</li>
+      <li>Your timezone and preferred send hour.</li>
+      <li>The messaging channels you connect and a short history of delivery attempts.</li>
+      <li>A random session token, stored hashed, to keep you signed in.</li>
     </ul>
+
+    <h2>Messaging Credentials</h2>
+    <p>BirthdayBuzz uses a bring-your-own-key model. Telegram bot tokens, Twilio account credentials and Meta access
+      tokens that you provide are encrypted with AES-GCM before they are written to the database. They are decrypted
+      only to send a message you asked for, and they are never returned by the API or shown in the dashboard.</p>
 
     <h2>What We Access</h2>
-    <p>BirthdayBuzz accesses only the following information:</p>
-    <ul>
-      <li>Calendar event data for the current day from your Google Calendar.</li>
-      <li>Your Telegram user ID (used only for sending messages via the Telegram Bot API).</li>
-    </ul>
-
-    <h2>Authentication & Security</h2>
-    <p>BirthdayBuzz uses OAuth 2.0 to securely authenticate with your Google account. Your access tokens are stored
-      securely within your Cloudflare Worker environment and are never shared or exposed publicly.</p>
+    <p>Google sign-in requests only your basic profile (<code>openid</code>, <code>email</code> and
+      <code>profile</code> scopes). BirthdayBuzz does not read your Google Calendar or any other Google data.</p>
 
     <h2>Third-Party Services</h2>
-    <p>BirthdayBuzz relies on the following third-party services:</p>
+    <p>Depending on the channels you connect, BirthdayBuzz sends messages through:</p>
     <ul>
-      <li>Google Calendar API (to access your calendar events).</li>
-      <li>Telegram Bot API (to send event reminders to your bot).</li>
+      <li>Telegram Bot API (your own bot).</li>
+      <li>Twilio (your own account) for WhatsApp.</li>
+      <li>Meta WhatsApp Cloud API (your own app and phone number).</li>
+      <li>Google OAuth for sign-in and Cloudflare for hosting and storage.</li>
     </ul>
+    <p>These providers receive the recipient identifier and the reminder text needed to deliver your message, and
+      process it under their own terms and privacy policies.</p>
 
-    <h2>Your Consent</h2>
-    <p>By using BirthdayBuzz, you consent to the access and use of your Google Calendar and Telegram Bot solely for the
-      purposes described above. You retain full control over the deployment and operation of the Cloudflare Worker.</p>
+    <h2>Cookies</h2>
+    <p>BirthdayBuzz sets a single <code>bb_session</code> cookie. It is HTTP-only, SameSite=Lax, and used only to keep
+      you signed in. There are no advertising or analytics cookies.</p>
+
+    <h2>Your Choices</h2>
+    <p>From the dashboard you can export a JSON copy of your reminders, channels and delivery history, or delete your
+      account. Deleting your account permanently removes your profile, reminders, channels, encrypted credentials,
+      delivery history and sessions.</p>
+
+    <h2>Security</h2>
+    <p>Traffic is served over HTTPS. Sessions are random tokens stored as SHA-256 hashes, state-changing requests are
+      checked for same-origin, and channel credentials are encrypted at rest. No system is perfectly secure, so please
+      use credentials scoped to this application where your provider allows it.</p>
 
     <h2>Changes to This Policy</h2>
-    <p>We may update this Privacy Policy from time to time. Significant changes will be communicated via the Telegram
-      bot or the hosted site.</p>
+    <p>We may update this Privacy Policy from time to time. Significant changes will be communicated on the hosted site
+      or through the reminder channel you configured.</p>
 
     <h2>Contact</h2>
-    <p>If you have any questions or concerns about this Privacy Policy, please contact us through the support channel
-      mentioned in the bot or this page.</p>
+    <p>If you have questions or want your data removed, use the account controls in the dashboard or contact the
+      operator of the BirthdayBuzz instance you are using.</p>
 
     <footer>
-      &copy; 2025 BirthdayBuzz. All rights reserved.
+      &copy; 2026 BirthdayBuzz. All rights reserved.
     </footer>
   </div>
 

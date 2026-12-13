@@ -64,6 +64,11 @@ export default `<!DOCTYPE html>
     .channel-setup { margin-top: 22px; border-top: 1px solid #e1eaf2; padding-top: 16px; }
     .channel-setup summary { cursor: pointer; color: var(--blue); font-weight: 600; }
     .channel-setup .hint { margin: 10px 0 14px; }
+    .account-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .button-link { display: inline-block; text-decoration: none; padding: 9px 16px; border: 1px solid var(--blue); border-radius: 6px; color: var(--blue); background: #fff; }
+    .button-link:hover { background: #f1f8fd; }
+    button.danger { background: #fff; color: var(--danger); border: 1px solid #f1c0bb; border-radius: 6px; padding: 9px 16px; font: inherit; cursor: pointer; }
+    button.danger:hover { background: #fdecea; }
     #toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: #1f3b4d; color: #fff; padding: 10px 18px; border-radius: 8px; opacity: 0; pointer-events: none; transition: opacity .25s ease; z-index: 10; }
     #toast.show { opacity: 1; }
     #toast.error { background: var(--danger); }
@@ -156,7 +161,7 @@ export default `<!DOCTYPE html>
 
     <section>
       <h2>Delivery channels</h2>
-      <p class="hint">Bring your own Telegram bot. WhatsApp (BYOK) is coming in a later release.</p>
+      <p class="hint">Bring your own Telegram bot or WhatsApp account. Credentials are encrypted before they are stored and are never shown again.</p>
 
       <ol class="steps">
         <li>Open <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer">@BotFather</a>, send <code>/newbot</code> and copy the bot token.</li>
@@ -244,6 +249,17 @@ export default `<!DOCTYPE html>
         </form>
         <div id="meta-status" class="channel-status"></div>
       </details>
+    </section>
+
+    <section>
+      <h2>Your data</h2>
+      <p class="hint">Download a JSON copy of your reminders, connected channels and recent delivery history. Deleting your account removes all of this data immediately and cannot be undone.</p>
+      <div class="account-actions">
+        <a class="secondary button-link" href="/api/account/export">Export my data</a>
+        <button class="danger" type="button" id="delete-account">Delete account</button>
+      </div>
+      <div id="account-status" class="channel-status"></div>
+      <p class="hint" style="margin-top:14px"><a href="/privacy-policy">Read the privacy policy</a></p>
     </section>
   </main>
 
@@ -713,6 +729,31 @@ export default `<!DOCTYPE html>
         toast('Schedule saved');
       } catch (error) {
         setSettingsStatus(error.message, 'error');
+      }
+    });
+
+    const deleteAccountButton = document.getElementById('delete-account');
+    const accountStatusEl = document.getElementById('account-status');
+
+    deleteAccountButton.addEventListener('click', async () => {
+      if (!confirm('Delete your account and all reminders, channels and delivery history?')) return;
+      const confirmation = prompt('Type DELETE to permanently delete your account:');
+      if (confirmation !== 'DELETE') {
+        accountStatusEl.textContent = 'Account not deleted.';
+        accountStatusEl.className = 'channel-status';
+        return;
+      }
+
+      deleteAccountButton.disabled = true;
+      accountStatusEl.textContent = 'Deleting your account…';
+      accountStatusEl.className = 'channel-status';
+      try {
+        await api('/api/account', { method: 'DELETE' });
+        window.location.href = '/';
+      } catch (error) {
+        accountStatusEl.textContent = error.message;
+        accountStatusEl.className = 'channel-status error';
+        deleteAccountButton.disabled = false;
       }
     });
 

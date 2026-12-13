@@ -11,7 +11,7 @@ application where every user brings their own messaging credentials (BYOK).
 - Store birthday reminders in Cloudflare D1.
 - Send daily reminders through a pluggable messaging provider.
 - Per-user Telegram bot (BYOK) and WhatsApp (BYOK) channels _(in progress)_.
-- Google sign-in, isolated per-user data and hourly scheduling _(in progress)_.
+- Google sign-in, isolated per-user data and hourly scheduling _(scheduling in progress)_.
 
 ## Tech Stack
 
@@ -36,6 +36,16 @@ cp .dev.vars.example .dev.vars
 
 Fill in `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and a 32-byte base64
 `ENCRYPTION_KEY` generated with `openssl rand -base64 32`.
+
+Register this authorised redirect URI in the Google Cloud console:
+
+```
+<APP_BASE_URL>/auth/google/callback
+```
+
+For local development use `http://localhost:8787/auth/google/callback`.
+Set `APP_BASE_URL` in `wrangler.json` (production) or `.dev.vars` (local) to
+match.
 
 ### Apply database migrations
 

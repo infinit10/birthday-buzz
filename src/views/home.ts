@@ -155,32 +155,13 @@ export default `<!DOCTYPE html>
         style="display: flex; justify-content: space-between; align-items: center; padding: 16px 32px; background-color: #007acc; color: white; width: 100%; box-sizing: border-box;">
         <!-- Left-aligned name -->
         <span style="flex: 1; text-align: left;">
-            <a href="https://whatsapp-reminder.s-gopikrishna2k.workers.dev" target="_blank"
-                style="text-decoration:none;">BirthdayBuzz</a>
+            <a href="/" style="text-decoration:none;">BirthdayBuzz</a>
         </span>
 
-        <button class="google-btn" onclick="signInWithGoogle()">
+        <a class="google-btn" href="/auth/google">
             <img class="google-logo" src="https://developers.google.com/identity/images/g-logo.png" alt="Google logo">
             Sign in with Google
-        </button>
-
-        <script>
-            function signInWithGoogle() {
-                const params = new URLSearchParams({
-                    client_id: '377391212877-8bnp9629l1kdb1v5ibtf53hvpprnct5u.apps.googleusercontent.com',
-                    redirect_uri: 'https://whatsapp-reminder.s-gopikrishna2k.workers.dev/login-success',
-                    response_type: 'code',
-                    scope: 'https://www.googleapis.com/auth/calendar',
-                    access_type: 'offline',
-                });
-
-                const stringifiedParams = params.toString();
-
-                const url = 'https://accounts.google.com/o/oauth2/auth?' + stringifiedParams;
-
-                window.open(url, '_blank');
-            }
-        </script>
+        </a>
 
         <!-- Git logo right-aligned -->
         <div class="github">
@@ -219,9 +200,8 @@ export default `<!DOCTYPE html>
         </div>
 
         <div class="description">
-            <p>This project is designed to help you receive your calendar events for the day, sent directly to your
-                Telegram
-                bot at the time you want it to!</p>
+            <p>Track the birthdays you care about and get a reminder through your own Telegram bot or WhatsApp
+                account at the time you choose. Sign in with Google to manage your private reminder list.</p>
         </div>
     </div>
 

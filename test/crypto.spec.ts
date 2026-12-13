@@ -12,9 +12,27 @@ describe('crypto helpers', () => {
 		const value = { botToken: 'secret-token', nested: { ok: true } };
 		const encrypted = await encryptJson(env.ENCRYPTION_KEY, value);
 
-		expect(encrypted.startsWith('v1.')).toBe(true);
+		expect(encrypted.startsWith('v2.')).toBe(true);
 		expect(encrypted).not.toContain('secret-token');
 		expect(await decryptJson(env.ENCRYPTION_KEY, encrypted)).toEqual(value);
+	});
+
+	it('binds ciphertext to additional authenticated data', async () => {
+		const encrypted = await encryptJson(env.ENCRYPTION_KEY, { a: 1 }, 'channel:one');
+
+		expect(await decryptJson(env.ENCRYPTION_KEY, encrypted, 'channel:one')).toEqual({
+			a: 1,
+		});
+		await expect(
+			decryptJson(env.ENCRYPTION_KEY, encrypted, 'channel:two'),
+		).rejects.toThrow();
+		await expect(decryptJson(env.ENCRYPTION_KEY, encrypted)).rejects.toThrow();
+
+		// Older payload versions are not accepted at all.
+		const downgraded = encrypted.replace(/^v2\./, 'v1.');
+		await expect(
+			decryptJson(env.ENCRYPTION_KEY, downgraded, 'channel:one'),
+		).rejects.toThrow();
 	});
 
 	it('fails to decrypt tampered ciphertext', async () => {

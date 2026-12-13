@@ -2,7 +2,7 @@ import { createExecutionContext, env } from 'cloudflare:test';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import worker from '../src/index';
 import type Env from '../src/interfaces/env.interface';
-import { decryptJson } from '../src/lib/crypto';
+import { decryptCredentials, type ChannelRow } from '../src/lib/channels';
 import { twilioProvider } from '../src/providers/twilio';
 import { createSessionCookie, createUser, testRequest } from './helpers';
 
@@ -137,14 +137,11 @@ describe('Twilio channel API', () => {
 		expect(JSON.stringify(body)).not.toContain(CREDENTIALS.authToken);
 
 		const row = await env.DB.prepare(
-			'SELECT credentials_enc FROM channels WHERE id = ?',
+			'SELECT * FROM channels WHERE id = ?',
 		)
 			.bind(body.channel.id)
-			.first<{ credentials_enc: string }>();
-		const decrypted = await decryptJson<{ accountSid: string }>(
-			env.ENCRYPTION_KEY,
-			row!.credentials_enc,
-		);
+			.first<ChannelRow>();
+		const decrypted = await decryptCredentials(testEnv, row!);
 		expect(decrypted.accountSid).toBe(CREDENTIALS.accountSid);
 	});
 });

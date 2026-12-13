@@ -121,8 +121,13 @@ export async function handleChannels(request: Request, env: Env): Promise<Respon
 				return errorJson(`You can connect at most ${MAX_CHANNELS_PER_USER} channels`);
 			}
 
-			const encrypted = await encryptCredentials(env, credentialsResult.credentials);
 			const id = newId();
+			const encrypted = await encryptCredentials(env, credentialsResult.credentials, {
+				id,
+				user_id: user.id,
+				type,
+				recipient: recipientResult.recipient,
+			});
 			const now = nowIso();
 
 			try {

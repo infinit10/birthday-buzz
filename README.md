@@ -139,7 +139,47 @@ third-party providers involved and how credentials are protected.
   to `(channel id, user id, type, recipient)` as additional authenticated data,
   so copying a `credentials_enc` value between rows invalidates it. Payloads
   use a versioned `v2.` format.
+- Channel credentials can be rotated without asking users to reconnect: set
+  `ENCRYPTION_KEY_PREVIOUS`, write with a new `ENCRYPTION_KEY`, then rewrap
+  existing rows.
 - Logs are emitted as single-line JSON with token/secret fields redacted.
+
+## Rotating the encryption key
+
+The Worker accepts two keys during a rotation: the current `ENCRYPTION_KEY` and
+one optional `ENCRYPTION_KEY_PREVIOUS`. Rows are decrypted with the current key
+first, then the previous key; a successful old-key decrypt rewrites the row
+under the current key (best effort). Because a rarely used channel might not be
+decrypted for months, run the bulk rewrap before deleting the old key.
+
+1. Generate a new key: `openssl rand -base64 32`.
+2. Set the old key as the previous key **before** changing the current one:
+   ```sh
+   wrangler secret put ENCRYPTION_KEY_PREVIOUS   # paste the old key
+   wrangler secret put ENCRYPTION_KEY            # paste the new key
+   ```
+3. Set an admin token if the endpoint is not enabled yet:
+   ```sh
+   wrangler secret put ADMIN_TOKEN               # openssl rand -base64 32
+   ```
+4. Rewrap every channel:
+   ```sh
+   curl -X POST "$APP_BASE_URL/api/admin/rewrap-credentials" \
+     -H "Authorization: Bearer $ADMIN_TOKEN"
+   ```
+   Expect `{"ok":true,"total":N,"rewrapped":N,"failed":0}`. Re-run until
+   `rewrapped` and `failed` are both `0`.
+5. Send a test message to one channel per provider.
+6. Delete the old key, and the admin token if it is no longer needed:
+   ```sh
+   wrangler secret delete ENCRYPTION_KEY_PREVIOUS
+   wrangler secret delete ADMIN_TOKEN
+   ```
+
+Keep a copy of the old key until the rewrap is verified; deleting it early
+makes any un-rewrapped credentials permanently unreadable. The admin endpoint
+returns `404` when `ADMIN_TOKEN` is unset, `401` for a wrong token, and `405`
+for non-POST requests.
 
 ## Environment
 
@@ -148,6 +188,8 @@ third-party providers involved and how credentials are protected.
 | `APP_BASE_URL` | Public origin used for OAuth redirects and cookie security |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth client |
 | `ENCRYPTION_KEY` | Base64 32-byte key used to encrypt channel credentials |
+| `ENCRYPTION_KEY_PREVIOUS` | Optional previous key, accepted only during rotation |
+| `ADMIN_TOKEN` | Optional bearer token for the credential rewrap endpoint |
 
 ## Deployment
 

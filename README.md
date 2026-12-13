@@ -77,9 +77,10 @@ npm run db:migrate:local    # local D1
 npm run db:migrate:remote   # production D1
 ```
 
-`0001_initial_schema.sql` creates the multi-tenant tables and
+`0001_initial_schema.sql` creates the multi-tenant tables,
 `0002_rate_limits.sql` adds the fixed-window rate-limit store used by the
-channel test and connect endpoints.
+channel test and connect endpoints, and `0003_delivery_attempts.sql` adds
+the attempt counter used to retry transient delivery failures.
 
 ## Connecting Telegram (BYOK)
 
@@ -119,7 +120,10 @@ Asia/Calcutta, UTC+05:30), so a reminder configured for 08:00 is sent at 08:00
 local time. A unique index on `(reminder_id, channel_id, local_date)` guarantees
 at most one message per reminder/channel/day, even if a run is retried or a DST
 transition repeats an hour. Runs outside the configured local hour do not send,
-so a missed run is never delivered late in the day.
+so a missed run is never delivered late in the day. Transient provider failures
+are retried on the next quarter-hourly run within the same send hour (up to three
+attempts for the day); non-retryable failures mark the channel invalid so it
+stops being used.
 
 ## Privacy and account data
 

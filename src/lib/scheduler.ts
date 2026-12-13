@@ -22,6 +22,14 @@ function truncateError(message: string | undefined): string {
 	return text.length > 500 ? `${text.slice(0, 497)}...` : text;
 }
 
+const MAX_DELIVERY_ATTEMPTS = 3;
+
+interface DeliveryRow {
+	id: string;
+	status: string;
+	attempts: number;
+}
+
 async function processUser(
 	env: Env,
 	user: UserRecord,
@@ -49,19 +57,54 @@ async function processUser(
 
 	for (const reminder of reminders.results) {
 		for (const channel of channels.results) {
-			const deliveryId = newId();
-			const inserted = await env.DB.prepare(
-				`INSERT OR IGNORE INTO deliveries
-				 (id, user_id, reminder_id, channel_id, local_date, status, attempted_at)
-				 VALUES (?, ?, ?, ?, ?, 'pending', ?)`,
+			const existing = await env.DB.prepare(
+				`SELECT id, status, attempts FROM deliveries
+				 WHERE reminder_id = ? AND channel_id = ? AND local_date = ?`,
 			)
-				.bind(deliveryId, user.id, reminder.id, channel.id, localDate, nowIso())
-				.run();
+				.bind(reminder.id, channel.id, localDate)
+				.first<DeliveryRow>();
 
-			// Another run (or a retry) already handled this reminder/channel/day.
-			if (!inserted.meta.changes) {
-				summary.skipped += 1;
-				continue;
+			let deliveryId: string;
+
+			if (existing) {
+				// Retry only failures the provider considered transient. A
+				// non-retryable failure marks the channel invalid, so it is no
+				// longer selected here. Every other state is already final.
+				if (
+					existing.status !== 'failed' ||
+					existing.attempts >= MAX_DELIVERY_ATTEMPTS
+				) {
+					summary.skipped += 1;
+					continue;
+				}
+
+				const retried = await env.DB.prepare(
+					`UPDATE deliveries
+					 SET status = 'pending', attempts = attempts + 1, attempted_at = ?, error = NULL
+					 WHERE id = ? AND status = 'failed' AND attempts = ?`,
+				)
+					.bind(nowIso(), existing.id, existing.attempts)
+					.run();
+				if (!retried.meta.changes) {
+					summary.skipped += 1;
+					continue;
+				}
+				deliveryId = existing.id;
+			} else {
+				deliveryId = newId();
+				const inserted = await env.DB.prepare(
+					`INSERT OR IGNORE INTO deliveries
+					 (id, user_id, reminder_id, channel_id, local_date, status, attempts, attempted_at)
+					 VALUES (?, ?, ?, ?, ?, 'pending', 1, ?)`,
+				)
+					.bind(deliveryId, user.id, reminder.id, channel.id, localDate, nowIso())
+					.run();
+
+				// Another overlapping run already handled this reminder/channel/day.
+				if (!inserted.meta.changes) {
+					summary.skipped += 1;
+					continue;
+				}
 			}
 
 			const result = await sendToChannel(env, channel, birthdayOutbound(reminder.name));

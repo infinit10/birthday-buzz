@@ -2,7 +2,7 @@ import Env from '../interfaces/env.interface';
 import { UserRecord } from './auth';
 import { ChannelRow, sendToChannel } from './channels';
 import { newId, nowIso } from './db';
-import { birthdayMessage } from './messages';
+import { birthdayOutbound } from './messages';
 import { getLocalDateTime } from './time';
 
 interface ReminderRow {
@@ -64,7 +64,7 @@ async function processUser(
 				continue;
 			}
 
-			const result = await sendToChannel(env, channel, birthdayMessage(reminder.name));
+			const result = await sendToChannel(env, channel, birthdayOutbound(reminder.name));
 
 			await env.DB.prepare(
 				`UPDATE deliveries

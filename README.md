@@ -10,7 +10,7 @@ application where every user brings their own messaging credentials (BYOK).
 
 - Store birthday reminders in Cloudflare D1.
 - Send daily reminders through a pluggable messaging provider.
-- Per-user Telegram bot (BYOK); WhatsApp (BYOK) channels _(in progress)_.
+- Per-user Telegram bot (BYOK) and Twilio WhatsApp (BYOK) channels.
 - Google sign-in, isolated per-user data and hourly per-timezone scheduling.
 - Encrypted-at-rest channel credentials with test sends.
 
@@ -86,6 +86,23 @@ npm run db:migrate:remote   # production D1
 
 Bot tokens are encrypted with `ENCRYPTION_KEY` before being written to D1 and
 are never returned by the API.
+
+## Connecting WhatsApp with Twilio (BYOK)
+
+1. Create a [Twilio](https://www.twilio.com) account and enable the WhatsApp
+   sandbox (or register a production sender).
+2. For the sandbox, send the join code from your phone to the Twilio sandbox
+   number.
+3. In the dashboard, open **Connect WhatsApp with Twilio** and enter the
+   Account SID, auth token, sender number and your own WhatsApp number.
+4. Optionally add a Twilio Content SID to send an approved template instead of
+   free-form text. Outside the 24-hour customer-service window WhatsApp requires
+   a template for business-initiated messages.
+5. Click **Connect WhatsApp**, then **Send test**.
+
+Twilio sends free-form `Body` messages when no Content SID is configured, and
+`ContentSid` / `ContentVariables` when one is. The reminder name is passed as
+template variable `{{1}}`.
 
 ## Scheduling
 

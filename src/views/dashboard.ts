@@ -215,6 +215,35 @@ export default `<!DOCTYPE html>
         </form>
         <div id="twilio-status" class="channel-status"></div>
       </details>
+
+      <details class="channel-setup">
+        <summary>Connect WhatsApp with Meta Cloud API (BYOK)</summary>
+        <p class="hint">Create a Meta app with the WhatsApp product, generate a system-user access token and note the phone number ID. Business-initiated reminders need an approved template with a <code>{{1}}</code> body variable for the person's name.</p>
+        <form class="channel-form" id="meta-form" autocomplete="off">
+          <label>Access token
+            <input id="meta-token" type="password" placeholder="EAAG…" required />
+          </label>
+          <label>Phone number ID
+            <input id="meta-phone-id" placeholder="123456789012345" required />
+          </label>
+          <label>Your WhatsApp number (To)
+            <input id="meta-to" placeholder="+919876543210" required />
+          </label>
+          <label>Template name
+            <input id="meta-template" placeholder="birthday_reminder" />
+          </label>
+          <label>Template language
+            <input id="meta-language" placeholder="en_US" value="en_US" />
+          </label>
+          <label>Label (optional)
+            <input id="meta-label" maxlength="60" placeholder="My WhatsApp" />
+          </label>
+          <div class="form-actions">
+            <button class="primary" type="submit">Connect with Meta</button>
+          </div>
+        </form>
+        <div id="meta-status" class="channel-status"></div>
+      </details>
     </section>
   </main>
 
@@ -605,6 +634,42 @@ export default `<!DOCTYPE html>
         await loadChannels();
       } catch (error) {
         setTwilioStatus(error.message, 'error');
+      }
+    });
+
+    const metaForm = document.getElementById('meta-form');
+    const metaStatusEl = document.getElementById('meta-status');
+
+    function setMetaStatus(message, kind = '') {
+      metaStatusEl.textContent = message || '';
+      metaStatusEl.className = 'channel-status' + (kind ? ' ' + kind : '');
+    }
+
+    metaForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      try {
+        await api('/api/channels', {
+          method: 'POST',
+          body: JSON.stringify({
+            type: 'whatsapp_meta',
+            label: document.getElementById('meta-label').value,
+            credentials: {
+              accessToken: document.getElementById('meta-token').value.trim(),
+              phoneNumberId: document.getElementById('meta-phone-id').value.trim(),
+            },
+            recipient: document.getElementById('meta-to').value.trim(),
+            config: {
+              templateName: document.getElementById('meta-template').value.trim(),
+              languageCode: document.getElementById('meta-language').value.trim(),
+            },
+          }),
+        });
+        metaForm.reset();
+        setMetaStatus('');
+        toast('WhatsApp connected');
+        await loadChannels();
+      } catch (error) {
+        setMetaStatus(error.message, 'error');
       }
     });
 

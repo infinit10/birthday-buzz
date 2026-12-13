@@ -16,6 +16,7 @@ import { testOutbound } from '../lib/messages';
 import { isRecord, trimmedString } from '../lib/validate';
 import { getProvider } from '../providers';
 import { discoverTelegramChats } from '../providers/telegram';
+import { metaConfigFrom } from '../providers/meta';
 import { twilioConfigFrom } from '../providers/twilio';
 
 const NO_STORE = { 'cache-control': 'no-store' };
@@ -81,9 +82,11 @@ export async function handleChannels(request: Request, env: Env): Promise<Respon
 			const config =
 				type === 'whatsapp_twilio'
 					? twilioConfigFrom(body.config)
-					: isRecord(body.config)
-						? body.config
-						: {};
+					: type === 'whatsapp_meta'
+						? metaConfigFrom(body.config)
+						: isRecord(body.config)
+							? body.config
+							: {};
 
 			const validation = await provider.validate(credentialsResult.credentials, config);
 			if (!validation.ok) {

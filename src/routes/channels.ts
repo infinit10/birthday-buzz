@@ -13,6 +13,7 @@ import {
 import { newId, nowIso } from '../lib/db';
 import { errorJson, guardSameOrigin, json, readJson } from '../lib/http';
 import { testOutbound } from '../lib/messages';
+import { checkRateLimit } from '../lib/rateLimit';
 import { isRecord, trimmedString } from '../lib/validate';
 import { getProvider } from '../providers';
 import { discoverTelegramChats } from '../providers/telegram';
@@ -21,6 +22,18 @@ import { twilioConfigFrom } from '../providers/twilio';
 
 const NO_STORE = { 'cache-control': 'no-store' };
 const MAX_CHANNELS_PER_USER = 5;
+
+async function enforceRateLimit(
+	env: Env,
+	userId: string,
+	action: string,
+	limit: number,
+	windowSeconds: number,
+): Promise<Response | null> {
+	const result = await checkRateLimit(env, `${action}:${userId}`, limit, windowSeconds);
+	if (result.allowed) return null;
+	return errorJson('Too many attempts. Please wait a few minutes and try again.', 429);
+}
 
 async function getChannel(env: Env, userId: string, id: string): Promise<ChannelRow | null> {
 	return env.DB.prepare('SELECT * FROM channels WHERE id = ? AND user_id = ?')
@@ -50,6 +63,9 @@ export async function handleChannels(request: Request, env: Env): Promise<Respon
 		}
 
 		if (url.pathname === '/api/channels/telegram/discover' && method === 'POST') {
+			const limited = await enforceRateLimit(env, user.id, 'discover', 10, 600);
+			if (limited) return limited;
+
 			const body = await readJson<Record<string, unknown>>(request);
 			if (!body) return errorJson('Expected a JSON body');
 
@@ -63,6 +79,9 @@ export async function handleChannels(request: Request, env: Env): Promise<Respon
 		}
 
 		if (url.pathname === '/api/channels' && method === 'POST') {
+			const limited = await enforceRateLimit(env, user.id, 'connect', 10, 3600);
+			if (limited) return limited;
+
 			const body = await readJson<Record<string, unknown>>(request);
 			if (!body) return errorJson('Expected a JSON body');
 
@@ -138,6 +157,9 @@ export async function handleChannels(request: Request, env: Env): Promise<Respon
 
 		const testMatch = url.pathname.match(/^\/api\/channels\/([^/]+)\/test$/);
 		if (testMatch && method === 'POST') {
+			const limited = await enforceRateLimit(env, user.id, 'test', 5, 600);
+			if (limited) return limited;
+
 			const row = await getChannel(env, user.id, decodeURIComponent(testMatch[1]));
 			if (!row) return errorJson('Channel not found', 404);
 

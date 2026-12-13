@@ -3,16 +3,17 @@
 **BirthdayBuzz** is a Cloudflare Worker that keeps track of birthdays and sends
 reminders through messaging channels such as Telegram and WhatsApp.
 
-The project is being converted from a single-user deployment to a multi-tenant
-application where every user brings their own messaging credentials (BYOK).
+The application is multi-tenant: every user signs in with Google and brings
+their own messaging credentials (BYOK) for Telegram or WhatsApp.
 
 ## Features
 
-- Store birthday reminders in Cloudflare D1.
+- Store birthday reminders in Cloudflare D1 with isolated per-user data.
 - Send daily reminders through a pluggable messaging provider.
-- Per-user Telegram bot (BYOK) and Twilio WhatsApp (BYOK) channels.
+- Per-user Telegram bot (BYOK), Twilio WhatsApp and Meta WhatsApp Cloud channels.
 - Google sign-in, isolated per-user data and timezone-aware scheduling.
 - Encrypted-at-rest channel credentials with test sends.
+- Account data export, account deletion and a published privacy policy.
 
 ## Tech Stack
 
@@ -76,6 +77,10 @@ npm run db:migrate:local    # local D1
 npm run db:migrate:remote   # production D1
 ```
 
+`0001_initial_schema.sql` creates the multi-tenant tables and
+`0002_rate_limits.sql` adds the fixed-window rate-limit store used by the
+channel test and connect endpoints.
+
 ## Connecting Telegram (BYOK)
 
 1. Create a bot with [@BotFather](https://t.me/BotFather) and copy its token.
@@ -115,6 +120,19 @@ local time. A unique index on `(reminder_id, channel_id, local_date)` guarantees
 at most one message per reminder/channel/day, even if a run is retried or a DST
 transition repeats an hour. Runs outside the configured local hour do not send,
 so a missed run is never delivered late in the day.
+
+## Privacy and account data
+
+The dashboard links to `/privacy-policy`, which documents the data stored, the
+third-party providers involved and how credentials are protected.
+
+- **Export** downloads a JSON file containing the profile, reminders, channels
+  (without credentials) and up to 1000 recent delivery attempts.
+- **Delete account** removes the user, reminders, channels, encrypted
+  credentials, deliveries, OAuth links, sessions and rate-limit counters.
+- Channel test sends, connect attempts and Telegram chat discovery are
+  rate-limited in D1 to prevent runaway API usage.
+- Logs are emitted as single-line JSON with token/secret fields redacted.
 
 ## Environment
 

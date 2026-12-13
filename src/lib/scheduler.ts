@@ -1,0 +1,147 @@
+import Env from '../interfaces/env.interface';
+import { UserRecord } from './auth';
+import { ChannelRow, sendToChannel } from './channels';
+import { newId, nowIso } from './db';
+import { birthdayMessage } from './messages';
+import { getLocalDateTime } from './time';
+
+interface ReminderRow {
+	id: string;
+	name: string;
+}
+
+export interface ScheduleRunSummary {
+	usersProcessed: number;
+	sent: number;
+	failed: number;
+	skipped: number;
+}
+
+function truncateError(message: string | undefined): string {
+	const text = message ?? 'Delivery failed';
+	return text.length > 500 ? `${text.slice(0, 497)}...` : text;
+}
+
+async function processUser(
+	env: Env,
+	user: UserRecord,
+	localDate: string,
+	month: number,
+	day: number,
+	summary: ScheduleRunSummary,
+): Promise<void> {
+	const reminders = await env.DB.prepare(
+		`SELECT id, name FROM reminders
+		 WHERE user_id = ? AND birth_month = ? AND birth_day = ?`,
+	)
+		.bind(user.id, month, day)
+		.all<ReminderRow>();
+
+	if (!reminders.results?.length) return;
+
+	const channels = await env.DB.prepare(
+		"SELECT * FROM channels WHERE user_id = ? AND status = 'active'",
+	)
+		.bind(user.id)
+		.all<ChannelRow>();
+
+	if (!channels.results?.length) return;
+
+	for (const reminder of reminders.results) {
+		for (const channel of channels.results) {
+			const deliveryId = newId();
+			const inserted = await env.DB.prepare(
+				`INSERT OR IGNORE INTO deliveries
+				 (id, user_id, reminder_id, channel_id, local_date, status, attempted_at)
+				 VALUES (?, ?, ?, ?, ?, 'pending', ?)`,
+			)
+				.bind(deliveryId, user.id, reminder.id, channel.id, localDate, nowIso())
+				.run();
+
+			// Another run (or a retry) already handled this reminder/channel/day.
+			if (!inserted.meta.changes) {
+				summary.skipped += 1;
+				continue;
+			}
+
+			const result = await sendToChannel(env, channel, birthdayMessage(reminder.name));
+
+			await env.DB.prepare(
+				`UPDATE deliveries
+				 SET status = ?, provider_message_id = ?, error = ?, sent_at = ?
+				 WHERE id = ?`,
+			)
+				.bind(
+					result.ok ? 'sent' : 'failed',
+					result.providerMessageId ?? null,
+					result.ok ? null : truncateError(result.error),
+					result.ok ? nowIso() : null,
+					deliveryId,
+				)
+				.run();
+
+			if (result.ok) {
+				summary.sent += 1;
+				if (channel.last_error) {
+					await env.DB.prepare(
+						'UPDATE channels SET last_error = NULL, updated_at = ? WHERE id = ?',
+					)
+						.bind(nowIso(), channel.id)
+						.run();
+				}
+			} else {
+				summary.failed += 1;
+				await env.DB.prepare(
+					`UPDATE channels
+					 SET status = ?, last_error = ?, updated_at = ?
+					 WHERE id = ?`,
+				)
+					.bind(
+						result.retryable === false ? 'invalid' : channel.status,
+						truncateError(result.error),
+						nowIso(),
+						channel.id,
+					)
+					.run();
+			}
+		}
+	}
+}
+
+/**
+ * Hourly entry point. Sends every birthday reminder that falls on the user's
+ * local date, but only when their local hour matches their configured send hour.
+ * Deliveries are unique per reminder/channel/day, so repeated runs are safe.
+ */
+export async function sendScheduledReminders(
+	env: Env,
+	now: Date = new Date(),
+): Promise<ScheduleRunSummary> {
+	const summary: ScheduleRunSummary = { usersProcessed: 0, sent: 0, failed: 0, skipped: 0 };
+
+	try {
+		const users = await env.DB.prepare(
+			`SELECT DISTINCT u.* FROM users u
+			 JOIN channels c ON c.user_id = u.id AND c.status = 'active'
+			 WHERE u.deleted_at IS NULL`,
+		).all<UserRecord>();
+
+		for (const user of users.results ?? []) {
+			const local = getLocalDateTime(user.timezone, now);
+			// Send at the configured local hour, or on the first run after it
+			// (covers DST jumps and delayed cron invocations). The deliveries
+			// uniqueness index keeps this to one message per day.
+			if (local.hour < user.send_hour) continue;
+
+			summary.usersProcessed += 1;
+			await processUser(env, user, local.date, local.month, local.day, summary);
+		}
+	} catch (error) {
+		console.error(
+			'Scheduled reminder run failed:',
+			error instanceof Error ? error.message : error,
+		);
+	}
+
+	return summary;
+}

@@ -130,7 +130,12 @@ export async function sendToChannel(
 	env: Env,
 	channel: ChannelRow,
 	text: string,
-): Promise<{ ok: boolean; error?: string; retryable?: boolean }> {
+): Promise<{
+	ok: boolean;
+	error?: string;
+	retryable?: boolean;
+	providerMessageId?: string;
+}> {
 	const provider = getProvider(channel.type);
 	if (!provider) return { ok: false, error: 'Unsupported channel type', retryable: false };
 
@@ -148,7 +153,12 @@ export async function sendToChannel(
 		config: safeJsonParse<ChannelConfig>(channel.config_json, {}),
 	});
 
-	return { ok: result.success, error: result.error, retryable: result.retryable };
+	return {
+		ok: result.success,
+		error: result.error,
+		retryable: result.retryable,
+		providerMessageId: result.providerMessageId,
+	};
 }
 
 export function validateChannelType(value: unknown): value is ChannelType {

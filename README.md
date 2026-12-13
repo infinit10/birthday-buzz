@@ -11,7 +11,7 @@ application where every user brings their own messaging credentials (BYOK).
 - Store birthday reminders in Cloudflare D1.
 - Send daily reminders through a pluggable messaging provider.
 - Per-user Telegram bot (BYOK); WhatsApp (BYOK) channels _(in progress)_.
-- Google sign-in, isolated per-user data and hourly scheduling _(scheduling in progress)_.
+- Google sign-in, isolated per-user data and hourly per-timezone scheduling.
 - Encrypted-at-rest channel credentials with test sends.
 
 ## Tech Stack
@@ -87,6 +87,15 @@ npm run db:migrate:remote   # production D1
 Bot tokens are encrypted with `ENCRYPTION_KEY` before being written to D1 and
 are never returned by the API.
 
+## Scheduling
+
+The Worker runs hourly (`0 * * * *`). On each run it checks every user's
+timezone, sends reminders whose month/day match the user's local date once the
+configured local send hour has arrived, and records each attempt in `deliveries`.
+A unique index on `(reminder_id, channel_id, local_date)` guarantees at most one
+message per reminder/channel/day, even if a run is retried or a DST transition
+repeats an hour.
+
 ## Environment
 
 | Variable | Description |
@@ -94,7 +103,6 @@ are never returned by the API.
 | `APP_BASE_URL` | Public origin used for OAuth redirects and cookie security |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth client |
 | `ENCRYPTION_KEY` | Base64 32-byte key used to encrypt channel credentials |
-| `TELEGRAM_API_TOKEN` / `TELEGRAM_CHAT_ID` | Temporary deployment-wide Telegram sender |
 
 ## Deployment
 

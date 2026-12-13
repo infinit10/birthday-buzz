@@ -12,10 +12,11 @@ import {
 } from '../lib/channels';
 import { newId, nowIso } from '../lib/db';
 import { errorJson, guardSameOrigin, json, readJson } from '../lib/http';
-import { testMessage } from '../lib/messages';
+import { testOutbound } from '../lib/messages';
 import { isRecord, trimmedString } from '../lib/validate';
 import { getProvider } from '../providers';
 import { discoverTelegramChats } from '../providers/telegram';
+import { twilioConfigFrom } from '../providers/twilio';
 
 const NO_STORE = { 'cache-control': 'no-store' };
 const MAX_CHANNELS_PER_USER = 5;
@@ -77,7 +78,12 @@ export async function handleChannels(request: Request, env: Env): Promise<Respon
 			if (!recipientResult.ok) return errorJson(recipientResult.error);
 
 			const label = trimmedString(body.label, 60) ?? defaultChannelLabel(type);
-			const config = isRecord(body.config) ? body.config : {};
+			const config =
+				type === 'whatsapp_twilio'
+					? twilioConfigFrom(body.config)
+					: isRecord(body.config)
+						? body.config
+						: {};
 
 			const validation = await provider.validate(credentialsResult.credentials, config);
 			if (!validation.ok) {
@@ -132,7 +138,7 @@ export async function handleChannels(request: Request, env: Env): Promise<Respon
 			const row = await getChannel(env, user.id, decodeURIComponent(testMatch[1]));
 			if (!row) return errorJson('Channel not found', 404);
 
-			const result = await sendToChannel(env, row, testMessage());
+			const result = await sendToChannel(env, row, testOutbound());
 			await env.DB.prepare(
 				`UPDATE channels
 				 SET status = ?, last_error = ?, last_verified_at = ?, updated_at = ?

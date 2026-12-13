@@ -1,6 +1,6 @@
 import Env from '../interfaces/env.interface';
 import { decryptJson, encryptJson } from './crypto';
-import { ChannelConfig, ChannelType, ProviderCredentials, isChannelType } from '../providers/types';
+import { ChannelConfig, ChannelType, OutboundMessage, ProviderCredentials, isChannelType } from '../providers/types';
 import { getProvider } from '../providers';
 import { normalizePhoneE164, safeJsonParse, trimmedString } from './validate';
 
@@ -129,7 +129,7 @@ export function defaultChannelLabel(type: ChannelType): string {
 export async function sendToChannel(
 	env: Env,
 	channel: ChannelRow,
-	text: string,
+	message: OutboundMessage,
 ): Promise<{
 	ok: boolean;
 	error?: string;
@@ -149,7 +149,7 @@ export async function sendToChannel(
 	const result = await provider.send({
 		credentials,
 		recipient: channel.recipient,
-		message: { text },
+		message,
 		config: safeJsonParse<ChannelConfig>(channel.config_json, {}),
 	});
 

@@ -61,6 +61,9 @@ export default `<!DOCTYPE html>
     .channel-status.success { color: #1e7b34; }
     form.settings-form { display: grid; grid-template-columns: 2fr 1fr auto; gap: 10px; align-items: end; }
     .field-hint { font-size: .78em; color: var(--muted); text-transform: none; letter-spacing: 0; }
+    .channel-setup { margin-top: 22px; border-top: 1px solid #e1eaf2; padding-top: 16px; }
+    .channel-setup summary { cursor: pointer; color: var(--blue); font-weight: 600; }
+    .channel-setup .hint { margin: 10px 0 14px; }
     #toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: #1f3b4d; color: #fff; padding: 10px 18px; border-radius: 8px; opacity: 0; pointer-events: none; transition: opacity .25s ease; z-index: 10; }
     #toast.show { opacity: 1; }
     #toast.error { background: var(--danger); }
@@ -183,6 +186,35 @@ export default `<!DOCTYPE html>
       <p class="empty" id="channel-empty" hidden>No channels connected yet.</p>
       <ul class="channel-list" id="channel-list"></ul>
       <div id="channel-status" class="channel-status"></div>
+
+      <details class="channel-setup">
+        <summary>Connect WhatsApp with Twilio (BYOK)</summary>
+        <p class="hint">Use your own Twilio account. For the WhatsApp sandbox, first send the join code from your phone to the Twilio sandbox number.</p>
+        <form class="channel-form" id="twilio-form" autocomplete="off">
+          <label>Account SID
+            <input id="twilio-sid" placeholder="AC…" required />
+          </label>
+          <label>Auth token
+            <input id="twilio-token" type="password" placeholder="Your auth token" required />
+          </label>
+          <label>Sender (From)
+            <input id="twilio-from" placeholder="+14155238886" required />
+          </label>
+          <label>Your WhatsApp number (To)
+            <input id="twilio-to" placeholder="+919876543210" required />
+          </label>
+          <label>Content SID (optional template)
+            <input id="twilio-content-sid" placeholder="HX…" />
+          </label>
+          <label>Label (optional)
+            <input id="twilio-label" maxlength="60" placeholder="My WhatsApp" />
+          </label>
+          <div class="form-actions">
+            <button class="primary" type="submit">Connect WhatsApp</button>
+          </div>
+        </form>
+        <div id="twilio-status" class="channel-status"></div>
+      </details>
     </section>
   </main>
 
@@ -538,6 +570,41 @@ export default `<!DOCTYPE html>
         await loadChannels();
       } catch (error) {
         setChannelStatus(error.message, 'error');
+      }
+    });
+
+    const twilioForm = document.getElementById('twilio-form');
+    const twilioStatusEl = document.getElementById('twilio-status');
+
+    function setTwilioStatus(message, kind = '') {
+      twilioStatusEl.textContent = message || '';
+      twilioStatusEl.className = 'channel-status' + (kind ? ' ' + kind : '');
+    }
+
+    twilioForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const contentSid = document.getElementById('twilio-content-sid').value.trim();
+      try {
+        await api('/api/channels', {
+          method: 'POST',
+          body: JSON.stringify({
+            type: 'whatsapp_twilio',
+            label: document.getElementById('twilio-label').value,
+            credentials: {
+              accountSid: document.getElementById('twilio-sid').value.trim(),
+              authToken: document.getElementById('twilio-token').value.trim(),
+              from: document.getElementById('twilio-from').value.trim(),
+            },
+            recipient: document.getElementById('twilio-to').value.trim(),
+            config: contentSid ? { contentSid } : {},
+          }),
+        });
+        twilioForm.reset();
+        setTwilioStatus('');
+        toast('WhatsApp connected');
+        await loadChannels();
+      } catch (error) {
+        setTwilioStatus(error.message, 'error');
       }
     });
 

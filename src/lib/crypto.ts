@@ -1,0 +1,83 @@
+const ENCODER = new TextEncoder();
+const DECODER = new TextDecoder();
+
+const ENCRYPTION_VERSION = 'v1';
+const IV_BYTES = 12;
+const KEY_BYTES = 32;
+
+export function bytesToBase64(bytes: Uint8Array): string {
+	let binary = '';
+	for (const byte of bytes) binary += String.fromCharCode(byte);
+	return btoa(binary);
+}
+
+export function base64ToBytes(value: string): Uint8Array {
+	const binary = atob(value);
+	const bytes = new Uint8Array(binary.length);
+	for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+	return bytes;
+}
+
+export function bytesToBase64Url(bytes: Uint8Array): string {
+	return bytesToBase64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+export function base64UrlToBytes(value: string): Uint8Array {
+	const base64 = value.replace(/-/g, '+').replace(/_/g, '/');
+	const padding = base64.length % 4 === 0 ? '' : '='.repeat(4 - (base64.length % 4));
+	return base64ToBytes(base64 + padding);
+}
+
+export function randomToken(byteLength = 32): string {
+	const bytes = new Uint8Array(byteLength);
+	crypto.getRandomValues(bytes);
+	return bytesToBase64Url(bytes);
+}
+
+export async function sha256Hex(value: string): Promise<string> {
+	const digest = await crypto.subtle.digest('SHA-256', ENCODER.encode(value));
+	return Array.from(new Uint8Array(digest))
+		.map((byte) => byte.toString(16).padStart(2, '0'))
+		.join('');
+}
+
+async function importEncryptionKey(base64Key: string): Promise<CryptoKey> {
+	const raw = base64ToBytes(base64Key);
+	if (raw.byteLength !== KEY_BYTES) {
+		throw new Error(`ENCRYPTION_KEY must decode to ${KEY_BYTES} bytes`);
+	}
+	return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, [
+		'encrypt',
+		'decrypt',
+	]);
+}
+
+/**
+ * Encrypts a JSON-serialisable value with AES-GCM.
+ * Stored format: `v1.<iv base64url>.<ciphertext base64url>`.
+ */
+export async function encryptJson(base64Key: string, value: unknown): Promise<string> {
+	const key = await importEncryptionKey(base64Key);
+	const iv = new Uint8Array(IV_BYTES);
+	crypto.getRandomValues(iv);
+	const plaintext = ENCODER.encode(JSON.stringify(value));
+	const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plaintext);
+	return [
+		ENCRYPTION_VERSION,
+		bytesToBase64Url(iv),
+		bytesToBase64Url(new Uint8Array(ciphertext)),
+	].join('.');
+}
+
+export async function decryptJson<T>(base64Key: string, payload: string): Promise<T> {
+	const [version, ivPart, ciphertextPart] = payload.split('.');
+	if (version !== ENCRYPTION_VERSION || !ivPart || !ciphertextPart) {
+		throw new Error('Unsupported encrypted payload');
+	}
+
+	const key = await importEncryptionKey(base64Key);
+	const iv = base64UrlToBytes(ivPart);
+	const ciphertext = base64UrlToBytes(ciphertextPart);
+	const plaintext = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ciphertext);
+	return JSON.parse(DECODER.decode(plaintext)) as T;
+}

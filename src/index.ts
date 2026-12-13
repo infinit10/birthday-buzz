@@ -4,7 +4,7 @@ import { sendNotification } from './handler';
 import views from './views/index';
 
 export default {
-	async fetch(request: Request, env: Env, ctx) {
+	async fetch(request: Request, env: Env, ctx: ExecutionContext) {
 		const url: URL = new URL(request.url);
 		if (url.pathname === '/') {
 			return new Response(views.home, {
@@ -24,18 +24,14 @@ export default {
 					'content-type': 'text/html;charset=UTF-8',
 				},
 			});
+		} else if (url.pathname === '/health') {
+			return Response.json({ ok: true });
 		}
 
-		return new Response('Hello from worker!');
+		return new Response('Not found', { status: 404 });
 	},
 
 	async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
-		const props = {
-			DB: env.DB,
-			TELEGRAM_CHAT_ID: env.TELEGRAM_CHAT_ID,
-			TELEGRAM_API_TOKEN: env.TELEGRAM_API_TOKEN
-		};
-
-		ctx.waitUntil(sendNotification(props));
+		ctx.waitUntil(sendNotification(env));
 	},
 } satisfies ExportedHandler<Env>;

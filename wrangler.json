@@ -9,6 +9,9 @@
   "observability": {
     "enabled": true
   },
+  "vars": {
+    "APP_BASE_URL": "https://whatsapp-reminder.s-gopikrishna2k.workers.dev"
+  },
   "triggers": {
     "crons": [
       "30 2 * * *"

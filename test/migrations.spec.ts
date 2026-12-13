@@ -13,11 +13,19 @@ describe('database migrations', () => {
 				'channels',
 				'deliveries',
 				'oauth_accounts',
+				'rate_limits',
 				'reminders',
 				'sessions',
 				'users',
 			]),
 		);
+	});
+
+	it('tracks delivery attempts for retry accounting', async () => {
+		const columns = await env.DB.prepare('PRAGMA table_info(deliveries)').all<{
+			name: string;
+		}>();
+		expect(columns.results.map((column) => column.name)).toContain('attempts');
 	});
 
 	it('enforces one delivery per reminder/channel/day', async () => {

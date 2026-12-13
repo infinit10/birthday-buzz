@@ -96,6 +96,42 @@ describe('multi-tenant scheduler', () => {
 		expect(second.skipped).toBe(1);
 	});
 
+	it('retries transient failures on a later run, up to three attempts', async () => {
+		const userId = await addUser('retry@example.com', { timezone: 'UTC', sendHour: 8 });
+		await addReminder(userId, 'Retry', 12, 10);
+		await addChannel(userId);
+
+		let calls = 0;
+		const sendMock = vi.fn(async () => {
+			calls += 1;
+			if (calls === 1) {
+				return Response.json({ ok: false, description: 'Too Many Requests' }, { status: 429 });
+			}
+			return Response.json({ ok: true, result: { message_id: 42 } });
+		});
+		vi.stubGlobal('fetch', sendMock);
+
+		const first = await sendScheduledReminders(testEnv, NOW);
+		expect(first).toEqual({ usersProcessed: 1, sent: 0, failed: 1, skipped: 0 });
+
+		const later = new Date('2026-12-10T09:00:00Z');
+		const second = await sendScheduledReminders(testEnv, later);
+		expect(second).toEqual({ usersProcessed: 1, sent: 1, failed: 0, skipped: 0 });
+
+		const delivery = await env.DB.prepare(
+			'SELECT status, attempts, provider_message_id FROM deliveries',
+		).first<{ status: string; attempts: number; provider_message_id: string | null }>();
+		expect(delivery).toMatchObject({
+			status: 'sent',
+			attempts: 2,
+			provider_message_id: '42',
+		});
+
+		const third = await sendScheduledReminders(testEnv, new Date('2026-12-10T10:00:00Z'));
+		expect(third.sent).toBe(0);
+		expect(third.skipped).toBe(1);
+	});
+
 	it('skips users until their local send hour has arrived', async () => {
 		const userId = await addUser('wrong-hour@example.com', { timezone: 'UTC', sendHour: 9 });
 		await addReminder(userId, 'Alan', 12, 10);

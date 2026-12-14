@@ -122,6 +122,7 @@ const dashboardStyles = `
   align-items: end;
   margin-top: 1.1rem;
 }
+.settings-hint { margin-top: 0.55rem; }
 .actions-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .discover-row { display: flex; gap: 0.55rem; align-items: center; flex-wrap: wrap; }
 .discover-row select { max-width: 320px; }
@@ -523,8 +524,9 @@ export default `<!DOCTYPE html>
         <form class="settings-grid" id="settings-form" autocomplete="off">
           <label class="field">
             <span>Timezone</span>
-            <input id="timezone" name="timezone" placeholder="Asia/Kolkata" required />
-            <span class="field-hint" id="timezone-hint"></span>
+            <select id="timezone" name="timezone" required>
+              <option value="UTC">UTC</option>
+            </select>
           </label>
           <label class="field">
             <span>Send at</span>
@@ -547,6 +549,7 @@ export default `<!DOCTYPE html>
             <button class="btn btn-primary" type="submit">Save schedule</button>
           </div>
         </form>
+        <p class="field-hint settings-hint" id="timezone-hint"></p>
         <div id="settings-status" class="channel-status"></div>
       </section>
 
@@ -1037,18 +1040,65 @@ export default `<!DOCTYPE html>
       settingsStatusEl.className = 'channel-status' + (kind ? ' ' + kind : '');
     }
 
+    const FALLBACK_TIMEZONES = [
+      'UTC', 'Africa/Cairo', 'Africa/Johannesburg', 'Africa/Lagos', 'Africa/Nairobi',
+      'America/Anchorage', 'America/Bogota', 'America/Chicago', 'America/Denver',
+      'America/Halifax', 'America/Lima', 'America/Los_Angeles', 'America/Mexico_City',
+      'America/New_York', 'America/Phoenix', 'America/Santiago', 'America/Sao_Paulo',
+      'America/Toronto', 'America/Vancouver', 'Asia/Bangkok', 'Asia/Colombo', 'Asia/Dhaka',
+      'Asia/Dubai', 'Asia/Hong_Kong', 'Asia/Jakarta', 'Asia/Jerusalem', 'Asia/Karachi',
+      'Asia/Kathmandu', 'Asia/Kolkata', 'Asia/Manila', 'Asia/Riyadh', 'Asia/Seoul',
+      'Asia/Shanghai', 'Asia/Singapore', 'Asia/Taipei', 'Asia/Tehran', 'Asia/Tokyo',
+      'Australia/Adelaide', 'Australia/Brisbane', 'Australia/Melbourne', 'Australia/Perth',
+      'Australia/Sydney', 'Europe/Amsterdam', 'Europe/Athens', 'Europe/Berlin',
+      'Europe/Brussels', 'Europe/Dublin', 'Europe/Helsinki', 'Europe/Istanbul',
+      'Europe/Lisbon', 'Europe/London', 'Europe/Madrid', 'Europe/Moscow', 'Europe/Paris',
+      'Europe/Prague', 'Europe/Rome', 'Europe/Stockholm', 'Europe/Vienna', 'Europe/Warsaw',
+      'Europe/Zurich', 'Pacific/Auckland', 'Pacific/Fiji', 'Pacific/Honolulu',
+    ];
+
+    function detectTimezone() {
+      try {
+        return Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+      } catch (_) {
+        return '';
+      }
+    }
+
+    function timezoneOptions() {
+      try {
+        const supported = Intl.supportedValuesOf('timeZone');
+        if (supported && supported.length) return supported;
+      } catch (_) {}
+      return FALLBACK_TIMEZONES;
+    }
+
+    function populateTimezones(selected) {
+      const detected = detectTimezone();
+      const zones = new Set(['UTC']);
+      for (const zone of timezoneOptions()) zones.add(zone);
+      if (detected) zones.add(detected);
+      if (selected) zones.add(selected);
+
+      const fragment = document.createDocumentFragment();
+      for (const zone of Array.from(zones).sort((a, b) => a.localeCompare(b))) {
+        const option = document.createElement('option');
+        option.value = zone;
+        option.textContent = zone.replace(/_/g, ' ');
+        fragment.append(option);
+      }
+      timezoneEl.replaceChildren(fragment);
+      timezoneEl.value = selected || detected || 'UTC';
+    }
+
     function applySettings(user) {
-      timezoneEl.value = user.timezone || 'UTC';
+      const selected = user.timezone || 'UTC';
+      populateTimezones(selected);
       sendHourEl.value = String(user.sendHour ?? 8);
 
-      let detected = '';
-      try {
-        detected = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-      } catch (_) {
-        detected = '';
-      }
+      const detected = detectTimezone();
       timezoneHintEl.textContent =
-        detected && detected !== timezoneEl.value ? 'Detected in this browser: ' + detected : '';
+        detected && detected !== selected ? 'Detected in this browser: ' + detected : '';
     }
 
     settingsForm.addEventListener('submit', async (event) => {

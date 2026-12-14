@@ -602,6 +602,25 @@ export default `<!DOCTYPE html>
     </form>
   </dialog>
 
+  <dialog class="dialog" id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-description">
+    <form class="dialog-card" id="confirm-form">
+      <div class="dialog-head">
+        <span class="dialog-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 2.7 17a2 2 0 0 0 1.7 3h15.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4.2M12 16.8h.01"/></svg>
+        </span>
+        <div>
+          <p class="eyebrow">Confirm</p>
+          <h2 id="confirm-title">Delete this reminder?</h2>
+        </div>
+      </div>
+      <p class="dialog-body" id="confirm-description"></p>
+      <div class="dialog-actions">
+        <button class="btn btn-secondary" type="button" id="confirm-cancel">Cancel</button>
+        <button class="btn btn-danger-solid" type="submit" id="confirm-submit">Delete</button>
+      </div>
+    </form>
+  </dialog>
+
   <div id="toast" role="status" aria-live="polite"></div>
 
   <script>
@@ -649,6 +668,53 @@ export default `<!DOCTYPE html>
       if (!response.ok) throw new Error(data.error || 'Request failed');
       return data;
     }
+
+    const confirmDialogEl = document.getElementById('confirm-dialog');
+    const confirmFormEl = document.getElementById('confirm-form');
+    const confirmTitleEl = document.getElementById('confirm-title');
+    const confirmDescriptionEl = document.getElementById('confirm-description');
+    const confirmSubmitEl = document.getElementById('confirm-submit');
+    const confirmCancelEl = document.getElementById('confirm-cancel');
+    let confirmResolver = null;
+
+    function finishConfirmation(result) {
+      const resolve = confirmResolver;
+      confirmResolver = null;
+      if (confirmDialogEl.open) confirmDialogEl.close();
+      if (resolve) resolve(result);
+    }
+
+    function askForConfirmation({ title, description, confirmLabel = 'Delete' }) {
+      if (confirmDialogEl.open) return Promise.resolve(false);
+      confirmTitleEl.textContent = title;
+      confirmDescriptionEl.textContent = description;
+      confirmSubmitEl.textContent = confirmLabel;
+      return new Promise((resolve) => {
+        confirmResolver = resolve;
+        confirmDialogEl.showModal();
+        confirmCancelEl.focus();
+      });
+    }
+
+    confirmFormEl.addEventListener('submit', (event) => {
+      event.preventDefault();
+      finishConfirmation(true);
+    });
+
+    confirmCancelEl.addEventListener('click', () => finishConfirmation(false));
+
+    confirmDialogEl.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      finishConfirmation(false);
+    });
+
+    confirmDialogEl.addEventListener('click', (event) => {
+      if (event.target === confirmDialogEl) finishConfirmation(false);
+    });
+
+    confirmDialogEl.addEventListener('close', () => {
+      if (confirmResolver) finishConfirmation(false);
+    });
 
     function dateLabel(reminder) {
       const base = MONTHS[reminder.month] + ' ' + reminder.day;
@@ -771,7 +837,12 @@ export default `<!DOCTYPE html>
     cancelEl.addEventListener('click', resetForm);
 
     async function removeReminder(reminder) {
-      if (!confirm('Delete the reminder for ' + reminder.name + '?')) return;
+      const confirmed = await askForConfirmation({
+        title: 'Delete reminder?',
+        description: 'Remove the birthday reminder for ' + reminder.name + '? This cannot be undone.',
+        confirmLabel: 'Delete reminder',
+      });
+      if (!confirmed) return;
       try {
         await api('/api/reminders/' + encodeURIComponent(reminder.id), { method: 'DELETE' });
         toast('Reminder deleted');
@@ -904,7 +975,12 @@ export default `<!DOCTYPE html>
     }
 
     async function removeChannel(channel) {
-      if (!confirm('Remove the ' + channel.label + ' channel?')) return;
+      const confirmed = await askForConfirmation({
+        title: 'Remove channel?',
+        description: 'Disconnect ' + channel.label + '? Reminders will stop sending through it.',
+        confirmLabel: 'Remove channel',
+      });
+      if (!confirmed) return;
       try {
         await api('/api/channels/' + encodeURIComponent(channel.id), { method: 'DELETE' });
         toast('Channel removed');

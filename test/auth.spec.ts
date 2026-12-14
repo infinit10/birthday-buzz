@@ -46,6 +46,10 @@ describe('authentication', () => {
 		expect(html).toContain('id="delete-account"');
 		expect(html).toContain('id="delete-account-dialog"');
 		expect(html).toContain('id="delete-confirm-input"');
+		expect(html).toContain('id="confirm-dialog"');
+		expect(html).not.toContain('confirm(');
+		expect(html).not.toContain('prompt(');
+		expect(html).not.toContain('alert(');
 	});
 
 	it('treats expired sessions as signed out and deletes them', async () => {

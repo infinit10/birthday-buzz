@@ -4,7 +4,7 @@ import { discoverTelegramChats, telegramProvider } from '../src/providers/telegr
 const TOKEN = '123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefgh';
 
 function mockTelegram(payload: unknown, status = 200) {
-	const fetchMock = vi.fn(async () =>
+	const fetchMock = vi.fn<typeof fetch>(async () =>
 		new Response(JSON.stringify(payload), {
 			status,
 			headers: { 'content-type': 'application/json' },

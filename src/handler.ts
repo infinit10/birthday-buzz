@@ -1,73 +1,55 @@
-import { TelegramMessaging } from './services/telegramBot';
-import NotifProps from './interfaces/notification.interface';
+import Env from './interfaces/env.interface';
+import { getProvider } from './providers';
+import { birthdayMessage } from './lib/messages';
 
 interface ReminderData {
-  id: number;
-  name: string;
-  birthday: string;
+	id: number | string;
+	name: string;
+	birth_month: number;
+	birth_day: number;
 }
 
-// import { GoogleCalendarService } from './services/googleCalendar';
-// async function calendarEventFetchCode() {
-//     const calendarClient = new GoogleCalendarService(
-//         {
-//             clientEmail: props.CLIENT_EMAIL,
-//             privateKey: props.PRIVATE_KEY,
-//             clientId: props.CLIENT_ID,
-//             clientSecret: props.CLIENT_SECRET,
-//             refreshToken: props.REFRESH_TOKEN
-//         },
-//         props.calendarId
-//     );
-
-//     const calendarEvents = await calendarClient.getTodaysEvents();
-
-//     await Promise.all(calendarEvents.map((event) => {
-//         const { summary } = event;
-//         const messageString = `Reminder:\n\nToday is ${summary}. Reminding you as you're a very forgetful person\n\n~ BirthdayBuzz`
-
-//         return messageClient.sendMessage(messageString, chatId);
-//     }));
-// }
-
 /**
- * This method sends notification to the said chat ID in telegram
- * 
- * @param props Properties like API token, chat thread ID, google service account information
- * @returns 
+ * Single-tenant sender used until the multi-tenant scheduler
+ * (feat/multitenant-cron) replaces it. Sends today's birthdays in UTC to the
+ * deployment-wide Telegram chat configured in the environment.
  */
-export async function sendNotification(props: NotifProps): Promise<void> {
-  try {
-    const messageClient = new TelegramMessaging({ token: props.TELEGRAM_API_TOKEN });
-    const chatId = props.TELEGRAM_CHAT_ID;
+export async function sendNotification(env: Env): Promise<void> {
+	const token = env.TELEGRAM_API_TOKEN;
+	const chatId = env.TELEGRAM_CHAT_ID;
+	if (!token || !chatId) {
+		console.log('Legacy Telegram notification skipped: no token/chat ID configured');
+		return;
+	}
 
-    const dbInst: any = props.DB;
+	const provider = getProvider('telegram');
+	if (!provider) return;
 
-    const queryResponse = await dbInst.prepare("SELECT * FROM reminders").run();
+	try {
+		const queryResponse = await env.DB.prepare('SELECT * FROM reminders').all<ReminderData>();
+		const reminderList = queryResponse.results ?? [];
 
-    const reminderList: ReminderData[] = queryResponse.results;
-    const currentMonth = new Date().getMonth() + 1; // returns zero-indexed month, hence adding one
-    const currentDate = new Date().getDate();
+		const currentMonth = new Date().getUTCMonth() + 1;
+		const currentDate = new Date().getUTCDate();
 
-    const toSendNotification = [];
+		const toSendNotification = reminderList
+			.filter(
+				(reminder) =>
+					reminder.birth_month === currentMonth && reminder.birth_day === currentDate,
+			)
+			.map((reminder) => reminder.name);
 
-		reminderList.forEach((reminder) => {
-			const { birthday, name } = reminder;
-
-      const [date, month] = birthday.split('-').map(Number);
-
-      if (currentMonth === month && currentDate === date) {
-        toSendNotification.push(name);
-      }
-		});
-
-    await Promise.all(toSendNotification.map((name) => {
-      const messageString = `Reminder:\n\nToday is ${name}'s birthday. Reminding you as you're a very forgetful person\n\n~ BirthdayBuzz`
-      return messageClient.sendMessage(messageString, chatId);
-    }));
-  } catch (error) {
-    console.error('Worker error: ', error);
-  } finally {
-    return Promise.resolve();
-  }
+		for (const name of toSendNotification) {
+			const result = await provider.send({
+				credentials: { botToken: token },
+				recipient: chatId,
+				message: { text: birthdayMessage(name) },
+			});
+			if (!result.success) {
+				console.error('Failed to send legacy notification:', result.error);
+			}
+		}
+	} catch (error) {
+		console.error('Worker error: ', error);
+	}
 }

@@ -1,61 +1,89 @@
 # BirthdayBuzz
 
-**BirthdayBuzz** is a Cloudflare Worker that runs at scheduled intervals to fetch calendar events from Google Calendar for the current day and sends them to a configured Telegram bot.
+**BirthdayBuzz** is a Cloudflare Worker that keeps track of birthdays and sends
+reminders through messaging channels such as Telegram and WhatsApp.
+
+The project is being converted from a single-user deployment to a multi-tenant
+application where every user brings their own messaging credentials (BYOK).
 
 ## Features
-- Periodically fetches events from Google Calendar.
-- Sends notifications to a Telegram bot using the Telegraf library.
-- Utilizes Google SDKs for seamless calendar integration.
+
+- Store birthday reminders in Cloudflare D1.
+- Send daily reminders through a pluggable messaging provider.
+- Per-user Telegram bot (BYOK) and WhatsApp (BYOK) channels _(in progress)_.
+- Google sign-in, isolated per-user data and hourly scheduling _(in progress)_.
 
 ## Tech Stack
-- **Cloudflare Workers**: Serverless execution environment.
-- **Telegraf.js**: Telegram bot framework.
-- **Google Calendar API**: Fetches daily events.
-- **Node.js**: Runtime for executing the worker.
 
-## Prerequisites
-### Google Cloud Setup
-1. Enable the [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com).
-2. Configure an OAuth consent screen in the [Google Cloud Console](https://console.cloud.google.com/apis/credentials/consent).
-3. Generate OAuth 2.0 credentials for authentication.
+- **Cloudflare Workers** + **D1** (SQLite)
+- **Google OAuth** for sign-in
+- **Telegram Bot API** and **Twilio / Meta WhatsApp APIs** via a provider layer
+- **Vitest** with `@cloudflare/vitest-pool-workers`
 
-### Telegram Bot Setup
-1. Create a Telegram bot using [@BotFather](https://t.me/BotFather) and obtain the bot token.
+## Local Development
 
-### Cloudflare Worker Setup
-1. Deploy the worker to Cloudflare.
+### Install dependencies
 
-## Installation & Deployment
-
-### Clone the Repository
-```sh
-git clone https://github.com/your-repo/birthdaybuzz.git
-cd birthdaybuzz
-```
-
-### Install Dependencies
 ```sh
 npm install
 ```
 
-### Set Up Environment Variables
-Create a `.env` file or configure Cloudflare KV:
+### Configure secrets
+
 ```sh
-TELEGRAM_BOT_TOKEN=your_telegram_bot_token
-GOOGLE_CLIENT_ID=your_google_client_id
-GOOGLE_CLIENT_SECRET=your_google_client_secret
-GOOGLE_REFRESH_TOKEN=your_google_refresh_token
+cp .dev.vars.example .dev.vars
 ```
 
-### Deploy the Worker
+Fill in `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and a 32-byte base64
+`ENCRYPTION_KEY` generated with `openssl rand -base64 32`.
+
+### Apply database migrations
+
 ```sh
-wrangler publish
+npm run db:migrate:local
 ```
 
-## Usage
-- The worker will automatically fetch events and send messages at scheduled intervals.
-- You can configure scheduling using Cloudflare Cron Triggers.
+### Run
+
+```sh
+npm run dev
+```
+
+### Tests
+
+```sh
+npm test
+npm run typecheck
+```
+
+## Database migrations
+
+Migrations live in `migrations/` and are applied with Wrangler:
+
+```sh
+npm run db:migrate:local    # local D1
+npm run db:migrate:remote   # production D1
+```
+
+## Environment
+
+| Variable | Description |
+| --- | --- |
+| `APP_BASE_URL` | Public origin used for OAuth redirects and cookie security |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth client |
+| `ENCRYPTION_KEY` | Base64 32-byte key used to encrypt channel credentials |
+| `TELEGRAM_API_TOKEN` / `TELEGRAM_CHAT_ID` | Temporary deployment-wide Telegram sender |
+
+## Deployment
+
+```sh
+wrangler secret put GOOGLE_CLIENT_ID
+wrangler secret put GOOGLE_CLIENT_SECRET
+wrangler secret put ENCRYPTION_KEY
+npm run db:migrate:remote
+npm run deploy
+```
 
 ---
-Feel free to contribute or raise issues for improvements!
 
+Feel free to contribute or raise issues for improvements!

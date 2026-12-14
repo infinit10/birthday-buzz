@@ -6,21 +6,19 @@
     "deploy": "wrangler deploy",
     "dev": "wrangler dev",
     "start": "wrangler dev",
-    "test": "vitest",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
     "cf-typegen": "wrangler types"
   },
   "devDependencies": {
     "@cloudflare/vitest-pool-workers": "^0.12.5",
-    "@cloudflare/workers-types": "^4.20250121.0",
     "@types/node": "^22.12.0",
     "tsx": "^4.19.2",
     "typescript": "^5.5.2",
     "vitest": "2.1.8",
     "wrangler": "^4.59.3"
-  },
-  "dependencies": {
-    "google-auth-library": "^9.15.1",
-    "googleapis": "^144.0.0",
-    "telegraf": "^4.16.3"
   }
 }

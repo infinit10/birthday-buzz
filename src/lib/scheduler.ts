@@ -8,6 +8,9 @@ import { getLocalDateTime } from './time';
 interface ReminderRow {
 	id: string;
 	name: string;
+	birth_month: number;
+	birth_day: number;
+	birth_year: number | null;
 }
 
 export interface ScheduleRunSummary {
@@ -39,7 +42,7 @@ async function processUser(
 	summary: ScheduleRunSummary,
 ): Promise<void> {
 	const reminders = await env.DB.prepare(
-		`SELECT id, name FROM reminders
+		`SELECT id, name, birth_month, birth_day, birth_year FROM reminders
 		 WHERE user_id = ? AND birth_month = ? AND birth_day = ?`,
 	)
 		.bind(user.id, month, day)
@@ -107,7 +110,19 @@ async function processUser(
 				}
 			}
 
-			const result = await sendToChannel(env, channel, birthdayOutbound(reminder.name));
+			const result = await sendToChannel(
+				env,
+				channel,
+				birthdayOutbound(
+					{
+						name: reminder.name,
+						month: reminder.birth_month,
+						day: reminder.birth_day,
+						year: reminder.birth_year,
+					},
+					user.reminder_template,
+				),
+			);
 
 			await env.DB.prepare(
 				`UPDATE deliveries

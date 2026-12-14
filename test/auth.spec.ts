@@ -59,6 +59,8 @@ describe('authentication', () => {
 		expect(html).not.toContain('confirm(');
 		expect(html).not.toContain('prompt(');
 		expect(html).not.toContain('alert(');
+		expect(html).toContain('id="reminder-template"');
+		expect(html).toContain('id="status-card"');
 	});
 
 

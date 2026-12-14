@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS users (
   avatar_url TEXT,
   timezone TEXT NOT NULL DEFAULT 'UTC',
   send_hour INTEGER NOT NULL DEFAULT 8,
+  reminder_template TEXT,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   deleted_at TEXT
@@ -92,3 +93,5 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_deliveries_once
   ON deliveries (reminder_id, channel_id, local_date);
 CREATE INDEX IF NOT EXISTS idx_deliveries_user_date
   ON deliveries (user_id, local_date);
+CREATE INDEX IF NOT EXISTS idx_deliveries_user_sent
+  ON deliveries (user_id, status, sent_at);

@@ -48,13 +48,13 @@ export default `<!DOCTYPE html>
     <div class="legal-head">
       <p class="eyebrow">Legal</p>
       <h1>Privacy Policy</h1>
-      <p><strong>Last updated:</strong> December 13, 2026</p>
+      <p><strong>Last updated:</strong> December 14, 2026</p>
     </div>
 
     <article class="card legal-card prose">
-      <p><strong>BirthdayBuzz</strong> is a small, self-hosted birthday reminder application. You sign in with Google,
+      <p><strong>BirthdayBuzz</strong> is a hosted birthday reminder service. You sign in with Google,
         add the birthdays you care about, and connect your own messaging account so BirthdayBuzz can send you a reminder
-        on the day. This page explains what is stored and who processes it.</p>
+        on the day. This page explains what is stored, how it is processed and the controls you have.</p>
 
       <h2>What We Store</h2>
       <p>BirthdayBuzz stores only the data needed to run the service:</p>
@@ -105,8 +105,9 @@ export default `<!DOCTYPE html>
         or through the reminder channel you configured.</p>
 
       <h2>Contact</h2>
-      <p>If you have questions or want your data removed, use the account controls in the dashboard or contact the
-        operator of the BirthdayBuzz instance you are using.</p>
+      <p>If you have questions, want to exercise your data rights, or want your data removed, use the account controls
+        in the dashboard or contact us by opening an issue on the
+        <a href="https://github.com/infinit10/birthday-buzz/issues" target="_blank" rel="noopener noreferrer">BirthdayBuzz GitHub repository</a>.</p>
     </article>
 
     <footer class="site-footer" style="margin-top:1.5rem">

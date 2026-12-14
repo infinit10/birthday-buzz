@@ -1284,20 +1284,56 @@ export default `<!DOCTYPE html>
       .map((link) => document.querySelector(link.getAttribute('href')))
       .filter(Boolean);
 
-    if ('IntersectionObserver' in window) {
-      const observer = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            if (!entry.isIntersecting) continue;
-            for (const link of navLinks) {
-              link.classList.toggle('active', link.getAttribute('href') === '#' + entry.target.id);
-            }
-          }
-        },
-        { rootMargin: '-45% 0px -50% 0px', threshold: 0 },
+    const header = document.querySelector('.app-header');
+    const sidebar = document.querySelector('.sidebar');
+
+    function updateActiveSection() {
+      if (!navSections.length) return;
+
+      const headerBottom = header ? header.getBoundingClientRect().bottom : 0;
+      const sidebarBottom =
+        window.innerWidth <= 900 && sidebar ? sidebar.getBoundingClientRect().bottom : 0;
+      const scrollMargin =
+        parseFloat(window.getComputedStyle(navSections[0]).scrollMarginTop) || 0;
+      const activationLine = Math.max(headerBottom, sidebarBottom, scrollMargin) + 2;
+      let activeSection = navSections[0];
+
+      for (const section of navSections) {
+        if (section.getBoundingClientRect().top > activationLine) break;
+        activeSection = section;
+      }
+
+      if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2) {
+        activeSection = navSections[navSections.length - 1];
+      }
+
+      const hashSection = navSections.find(
+        (section) =>
+          window.location.hash === '#' + section.id &&
+          section.getBoundingClientRect().top <= activationLine &&
+          section.getBoundingClientRect().bottom > activationLine,
       );
-      navSections.forEach((section) => observer.observe(section));
+      if (hashSection) activeSection = hashSection;
+
+      for (const link of navLinks) {
+        link.classList.toggle('active', link.getAttribute('href') === '#' + activeSection.id);
+      }
     }
+
+    let activeSectionUpdateScheduled = false;
+    function scheduleActiveSectionUpdate() {
+      if (activeSectionUpdateScheduled) return;
+      activeSectionUpdateScheduled = true;
+      window.requestAnimationFrame(() => {
+        activeSectionUpdateScheduled = false;
+        updateActiveSection();
+      });
+    }
+
+    window.addEventListener('scroll', scheduleActiveSectionUpdate, { passive: true });
+    window.addEventListener('resize', scheduleActiveSectionUpdate);
+    window.addEventListener('hashchange', scheduleActiveSectionUpdate);
+    updateActiveSection();
 
     async function init() {
       try {

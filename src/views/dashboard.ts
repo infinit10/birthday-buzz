@@ -565,7 +565,6 @@ export default `<!DOCTYPE html>
           <a class="btn btn-secondary export-link" href="/api/account/export">Export my data</a>
           <button class="btn btn-danger" type="button" id="delete-account">Delete account</button>
         </div>
-        <div id="account-status" class="channel-status"></div>
         <p class="hint" style="margin-top:14px"><a href="/privacy-policy">Read the privacy policy</a></p>
       </section>
 
@@ -578,6 +577,30 @@ export default `<!DOCTYPE html>
       </footer>
     </main>
   </div>
+
+  <dialog class="dialog" id="delete-account-dialog" aria-labelledby="delete-account-title" aria-describedby="delete-account-description">
+    <form class="dialog-card" id="delete-account-form">
+      <div class="dialog-head">
+        <span class="dialog-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 2.7 17a2 2 0 0 0 1.7 3h15.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4.2M12 16.8h.01"/></svg>
+        </span>
+        <div>
+          <p class="eyebrow">Danger zone</p>
+          <h2 id="delete-account-title">Delete your account?</h2>
+        </div>
+      </div>
+      <p class="dialog-body" id="delete-account-description">This permanently removes your reminders, connected channels and recent delivery history. There is no undo.</p>
+      <label class="field">
+        <span>Type DELETE to confirm</span>
+        <input id="delete-confirm-input" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DELETE" />
+      </label>
+      <div id="delete-account-status" class="channel-status" role="alert"></div>
+      <div class="dialog-actions">
+        <button class="btn btn-secondary" type="button" id="delete-account-cancel">Cancel</button>
+        <button class="btn btn-danger-solid" type="submit" id="delete-account-confirm" disabled>Delete account</button>
+      </div>
+    </form>
+  </dialog>
 
   <div id="toast" role="status" aria-live="polite"></div>
 
@@ -1120,27 +1143,63 @@ export default `<!DOCTYPE html>
     });
 
     const deleteAccountButton = document.getElementById('delete-account');
-    const accountStatusEl = document.getElementById('account-status');
+    const deleteDialog = document.getElementById('delete-account-dialog');
+    const deleteForm = document.getElementById('delete-account-form');
+    const deleteInput = document.getElementById('delete-confirm-input');
+    const deleteCancelButton = document.getElementById('delete-account-cancel');
+    const deleteConfirmButton = document.getElementById('delete-account-confirm');
+    const deleteStatusEl = document.getElementById('delete-account-status');
 
-    deleteAccountButton.addEventListener('click', async () => {
-      if (!confirm('Delete your account and all reminders, channels and delivery history?')) return;
-      const confirmation = prompt('Type DELETE to permanently delete your account:');
-      if (confirmation !== 'DELETE') {
-        accountStatusEl.textContent = 'Account not deleted.';
-        accountStatusEl.className = 'channel-status';
-        return;
-      }
+    function setDeleteStatus(message, kind = '') {
+      deleteStatusEl.textContent = message || '';
+      deleteStatusEl.className = 'channel-status' + (kind ? ' ' + kind : '');
+    }
 
-      deleteAccountButton.disabled = true;
-      accountStatusEl.textContent = 'Deleting your account…';
-      accountStatusEl.className = 'channel-status';
+    function resetDeleteDialog() {
+      deleteInput.value = '';
+      deleteConfirmButton.disabled = true;
+      deleteConfirmButton.textContent = 'Delete account';
+      deleteAccountButton.disabled = false;
+      setDeleteStatus('');
+    }
+
+    function isDeleteConfirmation() {
+      return deleteInput.value.trim().toUpperCase() === 'DELETE';
+    }
+
+    deleteAccountButton.addEventListener('click', () => {
+      resetDeleteDialog();
+      deleteDialog.showModal();
+      deleteInput.focus();
+    });
+
+    deleteInput.addEventListener('input', () => {
+      deleteConfirmButton.disabled = !isDeleteConfirmation();
+      setDeleteStatus('');
+    });
+
+    deleteCancelButton.addEventListener('click', () => deleteDialog.close());
+
+    deleteDialog.addEventListener('click', (event) => {
+      if (event.target === deleteDialog) deleteDialog.close();
+    });
+
+    deleteDialog.addEventListener('close', resetDeleteDialog);
+
+    deleteForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!isDeleteConfirmation()) return;
+
+      deleteConfirmButton.disabled = true;
+      deleteConfirmButton.textContent = 'Deleting…';
+      setDeleteStatus('Deleting your account…');
       try {
         await api('/api/account', { method: 'DELETE' });
         window.location.href = '/';
       } catch (error) {
-        accountStatusEl.textContent = error.message;
-        accountStatusEl.className = 'channel-status error';
-        deleteAccountButton.disabled = false;
+        setDeleteStatus(error.message, 'error');
+        deleteConfirmButton.disabled = false;
+        deleteConfirmButton.textContent = 'Delete account';
       }
     });
 

@@ -44,6 +44,8 @@ describe('authentication', () => {
 		expect(html).toContain('href="#channels"');
 		expect(html).toContain('Delivery schedule');
 		expect(html).toContain('id="delete-account"');
+		expect(html).toContain('id="delete-account-dialog"');
+		expect(html).toContain('id="delete-confirm-input"');
 	});
 
 	it('treats expired sessions as signed out and deletes them', async () => {

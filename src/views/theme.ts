@@ -50,6 +50,7 @@ export const baseStyles = `
   --success-soft: #e4f4ee;
   --danger: #b42318;
   --danger-soft: #fdecea;
+  --danger-contrast: #ffffff;
   --warning: #8a5300;
   --warning-soft: #fff4e5;
   --shadow-sm: 0 1px 2px rgba(29, 25, 21, 0.06);
@@ -81,6 +82,7 @@ export const baseStyles = `
   --success-soft: #14352b;
   --danger: #ff8a7a;
   --danger-soft: #3a1c1a;
+  --danger-contrast: #1a1b22;
   --warning: #f0b45c;
   --warning-soft: #3a2c14;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
@@ -208,6 +210,8 @@ button { cursor: pointer; }
 .btn-ghost:hover { background: var(--surface-muted); color: var(--text); }
 .btn-danger { background: transparent; color: var(--danger); border-color: var(--danger-soft); }
 .btn-danger:hover { background: var(--danger-soft); }
+.btn-danger-solid { background: var(--danger); color: var(--danger-contrast); border-color: var(--danger); }
+.btn-danger-solid:hover { background: var(--danger); filter: brightness(0.94); }
 .btn-sm { padding: 0.42rem 0.8rem; font-size: 0.82rem; }
 .btn-lg { padding: 0.82rem 1.35rem; font-size: 0.98rem; }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
@@ -219,6 +223,36 @@ button { cursor: pointer; }
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
 }
+
+.dialog {
+  width: min(92vw, 30rem);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + 4px);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-md);
+}
+.dialog::backdrop {
+  background: rgba(12, 14, 24, 0.55);
+  backdrop-filter: blur(2px);
+}
+.dialog-card { display: grid; gap: 1rem; padding: clamp(1.15rem, 3vw, 1.65rem); }
+.dialog-head { display: flex; align-items: flex-start; gap: 0.8rem; }
+.dialog-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 12px;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.dialog-icon svg { width: 22px; height: 22px; }
+.dialog-head h2 { margin-top: 0.1rem; font-size: 1.15rem; }
+.dialog-body { color: var(--muted); font-size: 0.9rem; line-height: 1.55; }
+.dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.55rem; }
 
 .field { display: flex; flex-direction: column; gap: 0.36rem; min-width: 0; }
 .field > span, .field-label {

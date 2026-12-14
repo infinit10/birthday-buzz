@@ -908,17 +908,23 @@ export function initDashboard(): void {
 	if ('IntersectionObserver' in window) {
 		const observer = new IntersectionObserver(
 			(entries) => {
-				for (const entry of entries) {
-					if (!entry.isIntersecting) continue;
-					for (const link of navLinks) {
-						link.classList.toggle(
-							'active',
-							link.getAttribute('href') === '#' + entry.target.id,
-						);
-					}
+				const intersecting = entries.filter(
+					(entry) => entry.isIntersecting,
+				);
+				if (!intersecting.length) return;
+				// Activate the section whose top edge is closest to the top of
+				// the viewport (just below the sticky header), so the sidebar
+				// tab clearly maps to the section currently in view.
+				intersecting.sort(
+					(a, b) =>
+						a.boundingClientRect.top - b.boundingClientRect.top,
+				);
+				const activeId = intersecting[0].target.id;
+				for (const link of navLinks) {
+					link.classList.toggle('active', link.getAttribute('href') === '#' + activeId);
 				}
 			},
-			{ rootMargin: '-45% 0px -50% 0px', threshold: 0 },
+			{ rootMargin: '-5.5rem 0% -40% 0%', threshold: 0 },
 		);
 		navSections.forEach((section) => observer.observe(section));
 	}

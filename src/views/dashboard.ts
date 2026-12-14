@@ -386,13 +386,8 @@ export default `<!DOCTYPE html>
           <div>
             <p class="eyebrow">People</p>
             <h2>Birthday reminders</h2>
+            <span class="count" id="reminder-count">0</span>
           </div>
-          <span class="count" id="reminder-count">0</span>
-        </div>
-        <p class="hint">Add the people you never want to forget. Reminders are sent in your configured timezone.</p>
-
-        <div class="panel-tools">
-          <span class="count" id="reminder-count">0</span>
           <button class="btn btn-primary btn-sm" type="button" id="add-reminder">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
             Add reminder

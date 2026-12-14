@@ -250,6 +250,7 @@ button { cursor: pointer; }
   color: var(--danger);
 }
 .dialog-icon svg { width: 22px; height: 22px; }
+.dialog-icon.accent { background: var(--accent-soft); color: var(--accent); }
 .dialog-head h2 { margin-top: 0.1rem; font-size: 1.15rem; }
 .dialog-body { color: var(--muted); font-size: 0.9rem; line-height: 1.55; }
 .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.55rem; }

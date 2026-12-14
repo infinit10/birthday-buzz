@@ -5,6 +5,7 @@ import { sendScheduledReminders } from './lib/scheduler';
 import { handleGoogleCallback, handleGoogleStart, handleLogout } from './routes/auth';
 import { handleAccount, handleExport } from './routes/account';
 import { handleAdminRewrap } from './routes/admin';
+import { handleDashboardScript } from './routes/assets';
 import { handleChannels } from './routes/channels';
 import { handleMe } from './routes/me';
 import { handleReminders } from './routes/reminders';
@@ -37,6 +38,10 @@ export default {
 			if (path === '/dashboard') {
 				if (!(await getSessionUser(env, request))) return redirect('/');
 				return withSecurityHeaders(html(views.dashboard, 200, NO_STORE));
+			}
+
+			if (path === '/dashboard.js') {
+				return handleDashboardScript();
 			}
 
 			if (path === '/privacy-policy') {

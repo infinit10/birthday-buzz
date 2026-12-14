@@ -98,6 +98,16 @@ const dashboardStyles = `
   margin-bottom: 0.35rem;
 }
 .panel-head h2 { font-size: 1.22rem; }
+.panel-title-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+.title-inline {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
 .panel-tools { display: flex; align-items: center; gap: 0.55rem; flex: none; }
 .panel-tools .btn svg { width: 16px; height: 16px; }
 
@@ -383,10 +393,12 @@ export default `<!DOCTYPE html>
     <main class="content">
       <section id="reminders" class="card panel section">
         <div class="panel-head">
-          <div>
+          <div class="panel-title-row">
             <p class="eyebrow">People</p>
-            <h2>Birthday reminders</h2>
-            <span class="count" id="reminder-count">0</span>
+            <div class="title-inline">
+              <h2>Birthday reminders</h2>
+              <span class="count" id="reminder-count">0</span>
+            </div>
           </div>
           <button class="btn btn-primary btn-sm" type="button" id="add-reminder">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>

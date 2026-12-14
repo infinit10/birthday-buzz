@@ -21,7 +21,10 @@ describe('worker routes', () => {
 	it('serves the privacy policy', async () => {
 		const response = await worker.fetch(request('/privacy-policy'), testEnv, createExecutionContext());
 		expect(response.status).toBe(200);
-		expect(await response.text()).toContain('Privacy Policy');
+		const html = await response.text();
+		expect(html).toContain('Privacy Policy');
+		expect(html).toContain('hosted birthday reminder service');
+		expect(html).not.toContain('self-hosted');
 	});
 
 	it('exposes a health endpoint', async () => {

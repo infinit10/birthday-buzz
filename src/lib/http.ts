@@ -2,6 +2,8 @@ const JSON_HEADERS = {
 	'content-type': 'application/json; charset=utf-8',
 } as const;
 
+export const NO_STORE = { 'cache-control': 'no-store' } as const;
+
 export function json(data: unknown, status = 200, headers: HeadersInit = {}): Response {
 	return new Response(JSON.stringify(data), {
 		status,
@@ -105,6 +107,15 @@ export function html(body: string, status = 200, headers: HeadersInit = {}): Res
 		status,
 		headers: { 'content-type': 'text/html;charset=UTF-8', ...headers },
 	});
+}
+
+export function withSecurityHeaders(response: Response): Response {
+	const headers = new Headers(response.headers);
+	headers.set('x-content-type-options', 'nosniff');
+	headers.set('referrer-policy', 'strict-origin-when-cross-origin');
+	headers.set('x-frame-options', 'DENY');
+	headers.set('permissions-policy', 'camera=(), microphone=(), geolocation=()');
+	return new Response(response.body, { status: response.status, headers });
 }
 
 export function clientIp(request: Request): string {

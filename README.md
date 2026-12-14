@@ -12,6 +12,10 @@ their own messaging credentials (BYOK) for Telegram or WhatsApp.
 - Send daily reminders through a pluggable messaging provider.
 - Per-user Telegram bot (BYOK), Twilio WhatsApp and Meta WhatsApp Cloud channels.
 - Google sign-in, isolated per-user data and timezone-aware scheduling.
+- A live dashboard status panel showing whether reminders are active, the next
+  send and the last successful send.
+- Custom per-user reminder templates using `{name}`, `{month}`, `{day}` and
+  `{year}` placeholders.
 - Encrypted-at-rest channel credentials with test sends. Ciphertexts are bound
   to their channel row with AES-GCM additional authenticated data, so a blob
   copied to another row or tenant fails to decrypt.

@@ -1,6 +1,7 @@
 import Env from '../interfaces/env.interface';
 import { getSessionUser } from '../lib/auth';
 import { errorJson, guardSameOrigin, json, NO_STORE, readJson } from '../lib/http';
+import { DEFAULT_REMINDER_TEMPLATE } from '../lib/messages';
 import { readSettings, updateSettings } from '../services/settings';
 import { handleRouteError } from './errors';
 
@@ -15,12 +16,26 @@ export async function handleSettings(request: Request, env: Env): Promise<Respon
 
 	try {
 		if (method === 'GET') {
-			return json({ settings: readSettings(user) }, 200, NO_STORE);
+			return json(
+				{
+					settings: readSettings(user),
+					defaultTemplate: DEFAULT_REMINDER_TEMPLATE,
+				},
+				200,
+				NO_STORE,
+			);
 		}
 
 		if (method === 'PUT') {
 			const body = await readJson<unknown>(request);
-			return json({ settings: await updateSettings(env, user.id, body) }, 200, NO_STORE);
+			return json(
+				{
+					settings: await updateSettings(env, user, body),
+					defaultTemplate: DEFAULT_REMINDER_TEMPLATE,
+				},
+				200,
+				NO_STORE,
+			);
 		}
 
 		return errorJson('Method not allowed', 405);

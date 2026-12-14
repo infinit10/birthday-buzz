@@ -89,6 +89,7 @@ describe('authentication', () => {
 			const setCookie = response.headers.get('set-cookie') ?? '';
 			const match = setCookie.match(/bb_session=([^;,]+)/);
 			expect(match).not.toBeNull();
+			expect(setCookie).toContain('Max-Age=10800');
 
 			const meResponse = await worker.fetch(
 				testRequest('/api/me', `bb_session=${match?.[1]}`),

@@ -5,7 +5,7 @@ import { randomToken, sha256Hex, secureCompare } from './crypto';
 
 export const SESSION_COOKIE = 'bb_session';
 export const OAUTH_STATE_COOKIE = 'bb_oauth_state';
-const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const SESSION_TTL_MS = 3 * 60 * 60 * 1000;
 
 export interface UserRecord {
 	id: string;

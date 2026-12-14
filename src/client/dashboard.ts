@@ -905,7 +905,20 @@ export function initDashboard(): void {
 		.map((link) => document.querySelector<HTMLElement>(link.getAttribute('href') ?? ''))
 		.filter((section): section is HTMLElement => section !== null);
 
-	if ('IntersectionObserver' in window) {
+	function setActiveLink(href: string): void {
+		for (const link of navLinks) {
+			link.classList.toggle('active', link.getAttribute('href') === href);
+		}
+	}
+
+	// Immediate feedback when a tab is clicked.
+	for (const link of navLinks) {
+		link.addEventListener('click', () => {
+			setActiveLink(link.getAttribute('href') ?? '');
+		});
+	}
+
+	if ('IntersectionObserver' in window && navSections.length) {
 		const observer = new IntersectionObserver(
 			(entries) => {
 				const intersecting = entries.filter(
@@ -913,18 +926,14 @@ export function initDashboard(): void {
 				);
 				if (!intersecting.length) return;
 				// Activate the section whose top edge is closest to the top of
-				// the viewport (just below the sticky header), so the sidebar
-				// tab clearly maps to the section currently in view.
+				// the viewport (just below the sticky header).
 				intersecting.sort(
 					(a, b) =>
 						a.boundingClientRect.top - b.boundingClientRect.top,
 				);
-				const activeId = intersecting[0].target.id;
-				for (const link of navLinks) {
-					link.classList.toggle('active', link.getAttribute('href') === '#' + activeId);
-				}
+				setActiveLink('#' + intersecting[0].target.id);
 			},
-			{ rootMargin: '-5.5rem 0% -40% 0%', threshold: 0 },
+			{ rootMargin: '0% 0% -40% 0%', threshold: 0 },
 		);
 		navSections.forEach((section) => observer.observe(section));
 	}

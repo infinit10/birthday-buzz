@@ -1,34 +1,78 @@
 import Env from './interfaces/env.interface';
 import { sendNotification } from './handler';
+import { getSessionUser } from './lib/auth';
+import { errorJson, html, redirect } from './lib/http';
+import { handleGoogleCallback, handleGoogleStart, handleLogout } from './routes/auth';
+import { handleMe } from './routes/me';
+import { handleReminders } from './routes/reminders';
 
 import views from './views/index';
+
+const NO_STORE = { 'cache-control': 'no-store' };
+
+function withSecurityHeaders(response: Response): Response {
+	const headers = new Headers(response.headers);
+	headers.set('x-content-type-options', 'nosniff');
+	headers.set('referrer-policy', 'strict-origin-when-cross-origin');
+	headers.set('x-frame-options', 'DENY');
+	return new Response(response.body, { status: response.status, headers });
+}
 
 export default {
 	async fetch(request: Request, env: Env, ctx: ExecutionContext) {
 		const url: URL = new URL(request.url);
-		if (url.pathname === '/') {
-			return new Response(views.home, {
-				headers: {
-					'content-type': 'text/html;charset=UTF-8',
-				},
-			});
-		} else if (url.pathname === '/privacy-policy') {
-			return new Response(views.privacyPolicy, {
-				headers: {
-					'content-type': 'text/html;charset=UTF-8',
-				},
-			});
-		} else if (url.pathname === '/login-success') {
-			return new Response(views.loginSuccess, {
-				headers: {
-					'content-type': 'text/html;charset=UTF-8',
-				},
-			});
-		} else if (url.pathname === '/health') {
-			return Response.json({ ok: true });
-		}
+		const path = url.pathname;
 
-		return new Response('Not found', { status: 404 });
+		try {
+			if (path === '/') {
+				if (await getSessionUser(env, request)) return redirect('/dashboard');
+				return withSecurityHeaders(html(views.home));
+			}
+
+			if (path === '/dashboard') {
+				if (!(await getSessionUser(env, request))) return redirect('/');
+				return withSecurityHeaders(html(views.dashboard, 200, NO_STORE));
+			}
+
+			if (path === '/privacy-policy') {
+				return withSecurityHeaders(html(views.privacyPolicy));
+			}
+
+			if (path === '/auth/google') {
+				return handleGoogleStart(request, env);
+			}
+
+			if (path === '/auth/google/callback') {
+				return handleGoogleCallback(request, env);
+			}
+
+			if (path === '/auth/logout') {
+				if (request.method.toUpperCase() !== 'POST') return errorJson('Method not allowed', 405);
+				return handleLogout(request, env);
+			}
+
+			if (path === '/health') {
+				return Response.json({ ok: true });
+			}
+
+			if (path === '/api/me') {
+				if (request.method.toUpperCase() !== 'GET') return errorJson('Method not allowed', 405);
+				return handleMe(request, env);
+			}
+
+			if (path === '/api/reminders' || path.startsWith('/api/reminders/')) {
+				return handleReminders(request, env);
+			}
+
+			if (path.startsWith('/api/')) {
+				return errorJson('Not found', 404);
+			}
+
+			return new Response('Not found', { status: 404 });
+		} catch (error) {
+			console.error('Worker fetch error:', error instanceof Error ? error.message : error);
+			return errorJson('Something went wrong', 500);
+		}
 	},
 
 	async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {

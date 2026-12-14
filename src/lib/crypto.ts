@@ -41,6 +41,16 @@ export async function sha256Hex(value: string): Promise<string> {
 		.join('');
 }
 
+/** Compares two strings without exiting on the first differing character. */
+export function secureCompare(a: string, b: string): boolean {
+	if (a.length !== b.length) return false;
+	let difference = 0;
+	for (let i = 0; i < a.length; i += 1) {
+		difference |= a.charCodeAt(i) ^ b.charCodeAt(i);
+	}
+	return difference === 0;
+}
+
 async function importEncryptionKey(base64Key: string): Promise<CryptoKey> {
 	const raw = base64ToBytes(base64Key);
 	if (raw.byteLength !== KEY_BYTES) {

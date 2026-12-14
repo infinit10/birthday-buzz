@@ -79,7 +79,10 @@ export function requestOrigin(request: Request): string {
 
 export function isSameOrigin(request: Request, appBaseUrl: string): boolean {
 	try {
-		return new URL(appBaseUrl).origin === requestOrigin(request);
+		const expected = new URL(appBaseUrl).origin;
+		const originHeader = request.headers.get('origin');
+		if (originHeader && originHeader !== expected) return false;
+		return new URL(request.url).origin === expected;
 	} catch {
 		return false;
 	}
@@ -97,13 +100,24 @@ export function escapeHtml(value: string): string {
 	return value.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char] ?? char);
 }
 
-export function html(body: string, status = 200): Response {
+export function html(body: string, status = 200, headers: HeadersInit = {}): Response {
 	return new Response(body, {
 		status,
-		headers: { 'content-type': 'text/html;charset=UTF-8' },
+		headers: { 'content-type': 'text/html;charset=UTF-8', ...headers },
 	});
 }
 
 export function clientIp(request: Request): string {
 	return request.headers.get('cf-connecting-ip') ?? 'unknown';
+}
+
+/**
+ * Rejects state-changing requests whose Origin does not match APP_BASE_URL.
+ * Combined with SameSite=Lax session cookies this guards against CSRF.
+ */
+export function guardSameOrigin(request: Request, appBaseUrl: string): Response | null {
+	const method = request.method.toUpperCase();
+	if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return null;
+	if (isSameOrigin(request, appBaseUrl)) return null;
+	return errorJson('Request origin is not allowed', 403);
 }

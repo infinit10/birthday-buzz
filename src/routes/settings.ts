@@ -1,9 +1,8 @@
 import Env from '../interfaces/env.interface';
 import { getSessionUser } from '../lib/auth';
-import { errorJson, guardSameOrigin, json, readJson } from '../lib/http';
-import { isValidSendHour, isValidTimezone } from '../lib/validate';
-
-const NO_STORE = { 'cache-control': 'no-store' };
+import { errorJson, guardSameOrigin, json, NO_STORE, readJson } from '../lib/http';
+import { readSettings, updateSettings } from '../services/settings';
+import { handleRouteError } from './errors';
 
 export async function handleSettings(request: Request, env: Env): Promise<Response> {
 	const user = await getSessionUser(env, request);
@@ -14,37 +13,18 @@ export async function handleSettings(request: Request, env: Env): Promise<Respon
 
 	const method = request.method.toUpperCase();
 
-	if (method === 'GET') {
-		return json(
-			{ settings: { timezone: user.timezone, sendHour: user.send_hour } },
-			200,
-			NO_STORE,
-		);
-	}
-
-	if (method === 'PUT') {
-		const body = await readJson<Record<string, unknown>>(request);
-		if (!body) return errorJson('Expected a JSON body');
-
-		if (!isValidTimezone(body.timezone)) {
-			return errorJson('Enter a valid IANA timezone, e.g. Asia/Kolkata');
-		}
-		if (!isValidSendHour(body.sendHour)) {
-			return errorJson('Send hour must be an integer between 0 and 23');
+	try {
+		if (method === 'GET') {
+			return json({ settings: readSettings(user) }, 200, NO_STORE);
 		}
 
-		await env.DB.prepare(
-			'UPDATE users SET timezone = ?, send_hour = ?, updated_at = ? WHERE id = ?',
-		)
-			.bind(body.timezone, body.sendHour, new Date().toISOString(), user.id)
-			.run();
+		if (method === 'PUT') {
+			const body = await readJson<unknown>(request);
+			return json({ settings: await updateSettings(env, user.id, body) }, 200, NO_STORE);
+		}
 
-		return json(
-			{ settings: { timezone: body.timezone, sendHour: body.sendHour } },
-			200,
-			NO_STORE,
-		);
+		return errorJson('Method not allowed', 405);
+	} catch (error) {
+		return handleRouteError(error, 'Settings API error:');
 	}
-
-	return errorJson('Method not allowed', 405);
 }

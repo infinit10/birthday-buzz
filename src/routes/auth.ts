@@ -97,6 +97,8 @@ export async function handleGoogleCallback(request: Request, env: Env): Promise<
 }
 
 export async function handleLogout(request: Request, env: Env): Promise<Response> {
+	if (request.method.toUpperCase() !== 'POST') return errorJson('Method not allowed', 405);
+
 	await destroySession(env, request);
 	return redirect('/', 303, {
 		'set-cookie': clearedSessionCookie(request),

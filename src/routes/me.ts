@@ -1,23 +1,15 @@
 import Env from '../interfaces/env.interface';
 import { getSessionUser } from '../lib/auth';
-import { errorJson, json } from '../lib/http';
+import { errorJson, json, NO_STORE } from '../lib/http';
+import { getProfile } from '../services/me';
 
 export async function handleMe(request: Request, env: Env): Promise<Response> {
 	const user = await getSessionUser(env, request);
 	if (!user) return errorJson('Not signed in', 401);
 
-	return json(
-		{
-			user: {
-				id: user.id,
-				email: user.email,
-				name: user.name,
-				avatarUrl: user.avatar_url,
-				timezone: user.timezone,
-				sendHour: user.send_hour,
-			},
-		},
-		200,
-		{ 'cache-control': 'no-store' },
-	);
+	if (request.method.toUpperCase() !== 'GET') {
+		return errorJson('Method not allowed', 405);
+	}
+
+	return json({ user: getProfile(user) }, 200, NO_STORE);
 }

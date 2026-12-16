@@ -457,8 +457,12 @@ export function initDashboard(): void {
 	}
 
 	async function refreshData(): Promise<void> {
-		await Promise.all([loadReminders(), loadChannels()]);
+		// Load the primary lists independently so one failing endpoint cannot
+		// hide reminders or channels. The status card is refreshed separately.
+		const results = await Promise.allSettled([loadReminders(), loadChannels()]);
 		await loadStatus();
+		const failed = results.find((result) => result.status === 'rejected');
+		if (failed && failed.status === 'rejected') throw failed.reason;
 	}
 
 	async function testChannel(channel: Channel, button: HTMLButtonElement): Promise<void> {
@@ -939,22 +943,42 @@ export function initDashboard(): void {
 	}
 
 	async function init(): Promise<void> {
-		try {
-			const [me, settingsData] = await Promise.all([
-				api<MeResponse>('/api/me'),
-				api<SettingsResponse>('/api/settings'),
-			]);
+		const [meResult, settingsResult] = await Promise.allSettled([
+			api<MeResponse>('/api/me'),
+			api<SettingsResponse>('/api/settings'),
+		]);
+
+		if (meResult.status === 'fulfilled') {
+			const me = meResult.value;
 			userLabelEl.textContent = me.user.name
 				? me.user.name + ' (' + me.user.email + ')'
 				: me.user.email;
-			applySettings(settingsData.settings, settingsData.defaultTemplate);
+		} else {
+			toast(errorText(meResult.reason), true);
+		}
+
+		if (settingsResult.status === 'fulfilled') {
+			try {
+				applySettings(
+					settingsResult.value.settings,
+					settingsResult.value.defaultTemplate,
+				);
+			} catch (error) {
+				toast(errorText(error), true);
+			}
+		} else {
+			toast(errorText(settingsResult.reason), true);
+		}
+
+		try {
 			await refreshData();
-			window.setInterval(() => {
-				void loadStatus();
-			}, 60000);
 		} catch (error) {
 			toast(errorText(error), true);
 		}
+
+		window.setInterval(() => {
+			void loadStatus();
+		}, 60000);
 	}
 
 	void init();

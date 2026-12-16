@@ -207,6 +207,66 @@ const dashboardStyles = `
 .discover-row { display: flex; gap: 0.55rem; align-items: center; flex-wrap: wrap; }
 .discover-row select { max-width: 320px; }
 
+.app-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  transition: opacity 0.2s ease, visibility 0.2s ease;
+}
+.app-loader.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.app-loader-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.85rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.app-loader-spinner {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  animation: app-spin 0.8s linear infinite;
+}
+@keyframes app-spin {
+  to { transform: rotate(360deg); }
+}
+.app-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 210;
+  overflow: hidden;
+}
+.app-progress span {
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  animation: app-progress 1.1s ease-in-out infinite;
+}
+@keyframes app-progress {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(350%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-loader-spinner { animation-duration: 2.4s; }
+  .app-progress span { animation-duration: 2.4s; }
+}
+
 .data-list { list-style: none; margin: 1.1rem 0 0; padding: 0; display: grid; gap: 0.55rem; }
 .data-list li {
   display: flex;
@@ -392,9 +452,18 @@ export default `<!DOCTYPE html>
   <title>Dashboard - BirthdayBuzz</title>
   ${themeHead}
   <style>${baseStyles}${dashboardStyles}</style>
+  <noscript><style>#app-loader { display: none !important; }</style></noscript>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
+
+  <div class="app-loader" id="app-loader" role="status" aria-live="polite">
+    <div class="app-loader-card">
+      <span class="app-loader-spinner" aria-hidden="true"></span>
+      <p>Loading your dashboard…</p>
+    </div>
+  </div>
+  <div class="app-progress" id="app-progress" hidden aria-hidden="true"><span></span></div>
 
   <header class="app-header">
     <div class="app-header-inner">

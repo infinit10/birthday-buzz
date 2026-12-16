@@ -84,8 +84,17 @@ export function initDashboard(): void {
 	const emptyAddEl = el<HTMLButtonElement>('empty-add-reminder');
 	const toastEl = el<HTMLElement>('toast');
 	const userLabelEl = el<HTMLElement>('user-label');
+	const loaderEl = document.getElementById('app-loader');
+	const progressEl = document.getElementById('app-progress');
 
 	let toastTimer: number | undefined;
+	let pendingRequests = 0;
+	let initialLoading = true;
+
+	function updateProgress(): void {
+		if (!progressEl) return;
+		progressEl.hidden = initialLoading || pendingRequests === 0;
+	}
 
 	function toast(message: string, isError = false): void {
 		toastEl.textContent = message;
@@ -95,19 +104,37 @@ export function initDashboard(): void {
 		toastTimer = window.setTimeout(() => toastEl.classList.remove('show'), 2600);
 	}
 
-	async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
-		const response = await fetch(path, {
-			credentials: 'same-origin',
-			headers: { 'content-type': 'application/json' },
-			...options,
-		});
-		const data = (await response.json().catch(() => ({}))) as T & { error?: string };
-		if (response.status === 401) {
-			window.location.href = '/';
-			throw new Error('Not signed in');
+	async function api<T>(
+		path: string,
+		options: RequestInit = {},
+		quiet = false,
+	): Promise<T> {
+		// The full-screen loader covers the first load; later requests show a
+		// slim progress bar at the top of the page.
+		const tracked = !quiet && !initialLoading;
+		if (tracked) {
+			pendingRequests += 1;
+			updateProgress();
 		}
-		if (!response.ok) throw new Error(data.error || 'Request failed');
-		return data;
+		try {
+			const response = await fetch(path, {
+				credentials: 'same-origin',
+				headers: { 'content-type': 'application/json' },
+				...options,
+			});
+			const data = (await response.json().catch(() => ({}))) as T & { error?: string };
+			if (response.status === 401) {
+				window.location.href = '/';
+				throw new Error('Not signed in');
+			}
+			if (!response.ok) throw new Error(data.error || 'Request failed');
+			return data;
+		} finally {
+			if (tracked) {
+				pendingRequests = Math.max(0, pendingRequests - 1);
+				updateProgress();
+			}
+		}
 	}
 
 	// Confirmation dialog shared by reminder and channel deletions.
@@ -795,7 +822,7 @@ export function initDashboard(): void {
 
 	// Live status card (only rendered when the status card is present).
 
-	let loadStatus: () => Promise<void> = async () => {
+	let loadStatus: (options?: { quiet?: boolean }) => Promise<void> = async () => {
 		// No-op when the status card is not part of the page.
 	};
 
@@ -827,9 +854,9 @@ export function initDashboard(): void {
 			statusHintEl.hidden = !hint;
 		}
 
-		loadStatus = async function (): Promise<void> {
+		loadStatus = async function (options = {}): Promise<void> {
 			try {
-				const data = await api<StatusResponse>('/api/status');
+				const data = await api<StatusResponse>('/api/status', {}, options.quiet);
 				renderStatus(data.status);
 			} catch {
 				statusLabelEl.textContent = 'Status unavailable';
@@ -943,42 +970,53 @@ export function initDashboard(): void {
 	}
 
 	async function init(): Promise<void> {
-		const [meResult, settingsResult] = await Promise.allSettled([
-			api<MeResponse>('/api/me'),
-			api<SettingsResponse>('/api/settings'),
-		]);
+		try {
+			const [meResult, settingsResult] = await Promise.allSettled([
+				api<MeResponse>('/api/me'),
+				api<SettingsResponse>('/api/settings'),
+			]);
 
-		if (meResult.status === 'fulfilled') {
-			const me = meResult.value;
-			userLabelEl.textContent = me.user.name
-				? me.user.name + ' (' + me.user.email + ')'
-				: me.user.email;
-		} else {
-			toast(errorText(meResult.reason), true);
-		}
+			if (meResult.status === 'fulfilled') {
+				const me = meResult.value;
+				userLabelEl.textContent = me.user.name
+					? me.user.name + ' (' + me.user.email + ')'
+					: me.user.email;
+			} else {
+				toast(errorText(meResult.reason), true);
+			}
 
-		if (settingsResult.status === 'fulfilled') {
+			if (settingsResult.status === 'fulfilled') {
+				try {
+					applySettings(
+						settingsResult.value.settings,
+						settingsResult.value.defaultTemplate,
+					);
+				} catch (error) {
+					toast(errorText(error), true);
+				}
+			} else {
+				toast(errorText(settingsResult.reason), true);
+			}
+
 			try {
-				applySettings(
-					settingsResult.value.settings,
-					settingsResult.value.defaultTemplate,
-				);
+				await refreshData();
 			} catch (error) {
 				toast(errorText(error), true);
 			}
-		} else {
-			toast(errorText(settingsResult.reason), true);
-		}
 
-		try {
-			await refreshData();
-		} catch (error) {
-			toast(errorText(error), true);
+			window.setInterval(() => {
+				void loadStatus({ quiet: true });
+			}, 60000);
+		} finally {
+			// Reveal the dashboard only after every initial request has settled,
+			// even if a request failed and the user needs to see the error toast.
+			initialLoading = false;
+			if (loaderEl) {
+				loaderEl.classList.add('is-hidden');
+				loaderEl.setAttribute('aria-hidden', 'true');
+			}
+			updateProgress();
 		}
-
-		window.setInterval(() => {
-			void loadStatus();
-		}, 60000);
 	}
 
 	void init();

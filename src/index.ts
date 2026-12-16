@@ -10,6 +10,7 @@ import { handleChannels } from './routes/channels';
 import { handleMe } from './routes/me';
 import { handleReminders } from './routes/reminders';
 import { handleSettings } from './routes/settings';
+import { handleStatus } from './routes/status';
 
 import views from './views/index';
 
@@ -80,6 +81,10 @@ export default {
 
 			if (path === '/api/settings') {
 				return handleSettings(request, env);
+			}
+
+			if (path === '/api/status') {
+				return handleStatus(request, env);
 			}
 
 			if (path === '/api/account') {

@@ -87,6 +87,36 @@ const dashboardStyles = `
   line-height: 1.45;
 }
 .sidebar-card strong { display: block; margin-bottom: 0.15rem; color: var(--text); font-size: 0.85rem; }
+.status-card { display: grid; gap: 0.6rem; }
+.status-head { display: flex; align-items: center; gap: 0.45rem; }
+.status-head strong { margin: 0; font-size: 0.88rem; }
+.status-dot {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+.status-dot.active { background: var(--success); box-shadow: 0 0 0 3px var(--success-soft); }
+.status-dot.inactive { background: var(--warning); box-shadow: 0 0 0 3px var(--warning-soft); }
+.status-meta { display: grid; gap: 0.45rem; margin: 0; }
+.status-meta div { display: grid; gap: 0.05rem; }
+.status-meta dt {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.status-meta dd {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 0.8rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.status-hint { margin: 0; color: var(--muted); font-size: 0.75rem; }
 
 .content { display: grid; gap: clamp(1.3rem, 2.5vw, 1.9rem); min-width: 0; }
 .panel { padding: clamp(1.05rem, 2.2vw, 1.5rem); }
@@ -384,9 +414,22 @@ export default `<!DOCTYPE html>
       <a class="nav-link" href="#channels">${iconChannels}<span>Channels</span></a>
       <a class="nav-link" href="#schedule">${iconClock}<span>Schedule</span></a>
       <a class="nav-link" href="#account">${iconUser}<span>Account</span></a>
-      <div class="sidebar-card">
-        <strong>Sent daily</strong>
-        One reminder per birthday, at your chosen hour in your timezone.
+      <div class="sidebar-card status-card" id="status-card" aria-live="polite">
+        <div class="status-head">
+          <span class="status-dot" id="status-dot" aria-hidden="true"></span>
+          <strong id="status-label">Checking status…</strong>
+        </div>
+        <dl class="status-meta">
+          <div>
+            <dt>Next send</dt>
+            <dd id="status-next">—</dd>
+          </div>
+          <div>
+            <dt>Last sent</dt>
+            <dd id="status-last">Not yet</dd>
+          </div>
+        </dl>
+        <p class="status-hint" id="status-hint" hidden></p>
       </div>
     </nav>
 

@@ -90,6 +90,9 @@ the attempt counter used to retry transient delivery failures.
 
 ## Connecting Telegram (BYOK)
 
+See [docs/telegram-bot-setup.md](docs/telegram-bot-setup.md) for a step-by-step
+guide to creating and securing a Telegram bot token.
+
 1. Create a bot with [@BotFather](https://t.me/BotFather) and copy its token.
 2. Open the new bot in Telegram and send it `/start`.
 3. Sign in to BirthdayBuzz, open the dashboard, paste the token and click

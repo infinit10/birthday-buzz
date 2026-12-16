@@ -12,6 +12,7 @@ import { buildGoogleAuthUrl, exchangeGoogleCode } from '../lib/google';
 import {
 	clearCookie,
 	errorJson,
+	escapeHtml,
 	getCookie,
 	html,
 	isSecureRequest,
@@ -22,11 +23,11 @@ import {
 function errorPage(title: string, message: string, status = 400): Response {
 	return html(
 		`<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>${title} - BirthdayBuzz</title>
+<html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(title)} - BirthdayBuzz</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#eaf6ff;color:#333;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0}
 .card{background:#fff;padding:32px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.08);max-width:420px;text-align:center}a{color:#007acc}</style></head>
-<body><div class="card"><h1>${title}</h1><p>${message}</p><p><a href="/">Back to BirthdayBuzz</a></p></div></body></html>`,
+<body><div class="card"><h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p><p><a href="/">Back to BirthdayBuzz</a></p></div></body></html>`,
 		status,
 	);
 }

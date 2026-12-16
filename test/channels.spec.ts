@@ -2,7 +2,7 @@ import { createExecutionContext, env } from 'cloudflare:test';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import worker from '../src/index';
 import type Env from '../src/interfaces/env.interface';
-import { decryptJson } from '../src/lib/crypto';
+import { decryptCredentials, type ChannelRow } from '../src/lib/channels';
 import { createSessionCookie, createUser, testRequest } from './helpers';
 
 const testEnv = env as unknown as Env;
@@ -58,16 +58,13 @@ describe('channel API', () => {
 		expect(JSON.stringify(body)).not.toContain(TOKEN);
 
 		const row = await env.DB.prepare(
-			'SELECT credentials_enc FROM channels WHERE id = ?',
+			'SELECT * FROM channels WHERE id = ?',
 		)
 			.bind(body.channel.id)
-			.first<{ credentials_enc: string }>();
+			.first<ChannelRow>();
 		expect(row?.credentials_enc).not.toContain(TOKEN);
 
-		const decrypted = await decryptJson<{ botToken: string }>(
-			env.ENCRYPTION_KEY,
-			row!.credentials_enc,
-		);
+		const decrypted = await decryptCredentials(testEnv, row!);
 		expect(decrypted.botToken).toBe(TOKEN);
 	});
 
@@ -203,5 +200,65 @@ describe('channel API', () => {
 			.first<{ status: string; last_error: string | null }>();
 		expect(row?.status).toBe('active');
 		expect(row?.last_error).toBeNull();
+	});
+
+	it('rejects ciphertext copied into another channel row', async () => {
+		const sendMock = stubTelegram({
+			getMe: { ok: true, result: { username: 'my_bot' } },
+			sendMessage: { ok: true, result: { message_id: 7 } },
+		});
+		const alice = await createUser('aad-alice@example.com');
+		const bob = await createUser('aad-bob@example.com');
+		const aliceCookie = await createSessionCookie(alice.id);
+		const bobCookie = await createSessionCookie(bob.id);
+
+		const create = (cookie: string, recipient: string) =>
+			worker.fetch(
+				testRequest('/api/channels', cookie, {
+					method: 'POST',
+					body: JSON.stringify({
+						type: 'telegram',
+						credentials: { botToken: TOKEN },
+						recipient,
+					}),
+				}),
+				testEnv,
+				createExecutionContext(),
+			);
+
+		const aliceChannel = ((await (await create(aliceCookie, '111')).json()) as {
+			channel: { id: string };
+		}).channel;
+		const bobChannel = ((await (await create(bobCookie, '222')).json()) as {
+			channel: { id: string };
+		}).channel;
+
+		// Simulate someone with D1 write access moving the encrypted blob.
+		await env.DB.prepare(
+			'UPDATE channels SET credentials_enc = (SELECT credentials_enc FROM channels WHERE id = ?) WHERE id = ?',
+		)
+			.bind(aliceChannel.id, bobChannel.id)
+			.run();
+
+		const response = await worker.fetch(
+			testRequest(`/api/channels/${bobChannel.id}/test`, bobCookie, {
+				method: 'POST',
+				body: '{}',
+			}),
+			testEnv,
+			createExecutionContext(),
+		);
+
+		expect(await response.json()).toEqual({
+			ok: false,
+			error: 'Stored credentials could not be decrypted',
+		});
+		const sent = sendMock.mock.calls.some(([url]) => String(url).includes('/sendMessage'));
+		expect(sent).toBe(false);
+
+		const row = await env.DB.prepare('SELECT status FROM channels WHERE id = ?')
+			.bind(bobChannel.id)
+			.first<{ status: string }>();
+		expect(row?.status).toBe('invalid');
 	});
 });

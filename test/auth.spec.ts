@@ -27,6 +27,53 @@ describe('authentication', () => {
 		expect(response.headers.get('location')).toBe('/');
 	});
 
+	it('serves the dashboard shell when signed in', async () => {
+		const user = await createUser('dashboard@example.com');
+		const cookie = await createSessionCookie(user.id);
+
+		const response = await worker.fetch(
+			testRequest('/dashboard', cookie),
+			testEnv,
+			createExecutionContext(),
+		);
+		expect(response.status).toBe(200);
+		expect(response.headers.get('content-type')).toContain('text/html');
+
+		const html = await response.text();
+		expect(html).toContain('id="reminder-form"');
+		expect(html).toContain('href="#channels"');
+		expect(html).toContain('Delivery schedule');
+		expect(html).toContain('id="delete-account"');
+		expect(html).toContain('id="delete-account-dialog"');
+		expect(html).toContain('id="delete-confirm-input"');
+		expect(html).toContain('id="confirm-dialog"');
+		expect(html).toContain('id="add-reminder"');
+		expect(html).toContain('id="reminder-dialog"');
+		expect(html).toContain('id="empty-add-reminder"');
+		expect(html).toContain('id="schedule-summary"');
+		expect(html).toContain('id="edit-schedule"');
+		expect(html).toContain('id="telegram-setup"');
+		expect(html).toContain('id="status-card"');
+		expect(html).toContain('id="status-dot"');
+		expect(html).toContain('id="status-label"');
+		expect(html).not.toContain('confirm(');
+		expect(html).not.toContain('prompt(');
+		expect(html).not.toContain('alert(');
+	});
+
+
+	it('serves the dashboard client bundle without caching it', async () => {
+		const response = await worker.fetch(
+			testRequest('/dashboard.js'),
+			testEnv,
+			createExecutionContext(),
+		);
+		expect(response.status).toBe(200);
+		expect(response.headers.get('content-type')).toContain('application/javascript');
+		expect(response.headers.get('cache-control')).toBe('no-store');
+		expect(await response.text()).toContain('api/status');
+	});
+
 	it('treats expired sessions as signed out and deletes them', async () => {
 		const user = await createUser('expired@example.com');
 		const cookie = await createSessionCookie(user.id, -1000);

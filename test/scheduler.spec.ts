@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type Env from '../src/interfaces/env.interface';
-import { encryptJson } from '../src/lib/crypto';
+import { encryptCredentials } from '../src/lib/channels';
 import { newId } from '../src/lib/db';
 import { sendScheduledReminders } from '../src/lib/scheduler';
 
@@ -43,7 +43,11 @@ async function addReminder(userId: string, name: string, month: number, day: num
 
 async function addChannel(userId: string, status = 'active'): Promise<string> {
 	const id = newId();
-	const encrypted = await encryptJson(env.ENCRYPTION_KEY, { botToken: TOKEN });
+	const encrypted = await encryptCredentials(
+		testEnv,
+		{ botToken: TOKEN },
+		{ id, user_id: userId, type: 'telegram', recipient: '12345' },
+	);
 	await env.DB.prepare(
 		`INSERT INTO channels
 		 (id, user_id, type, label, recipient, credentials_enc, status)
@@ -94,6 +98,42 @@ describe('multi-tenant scheduler', () => {
 
 		expect(second.sent).toBe(0);
 		expect(second.skipped).toBe(1);
+	});
+
+	it('retries transient failures on a later run, up to three attempts', async () => {
+		const userId = await addUser('retry@example.com', { timezone: 'UTC', sendHour: 8 });
+		await addReminder(userId, 'Retry', 12, 10);
+		await addChannel(userId);
+
+		let calls = 0;
+		const sendMock = vi.fn(async () => {
+			calls += 1;
+			if (calls === 1) {
+				return Response.json({ ok: false, description: 'Too Many Requests' }, { status: 429 });
+			}
+			return Response.json({ ok: true, result: { message_id: 42 } });
+		});
+		vi.stubGlobal('fetch', sendMock);
+
+		const first = await sendScheduledReminders(testEnv, NOW);
+		expect(first).toEqual({ usersProcessed: 1, sent: 0, failed: 1, skipped: 0 });
+
+		const later = new Date('2026-12-10T09:00:00Z');
+		const second = await sendScheduledReminders(testEnv, later);
+		expect(second).toEqual({ usersProcessed: 1, sent: 1, failed: 0, skipped: 0 });
+
+		const delivery = await env.DB.prepare(
+			'SELECT status, attempts, provider_message_id FROM deliveries',
+		).first<{ status: string; attempts: number; provider_message_id: string | null }>();
+		expect(delivery).toMatchObject({
+			status: 'sent',
+			attempts: 2,
+			provider_message_id: '42',
+		});
+
+		const third = await sendScheduledReminders(testEnv, new Date('2026-12-10T10:00:00Z'));
+		expect(third.sent).toBe(0);
+		expect(third.skipped).toBe(1);
 	});
 
 	it('skips users until their local send hour has arrived', async () => {

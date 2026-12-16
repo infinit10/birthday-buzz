@@ -3,10 +3,14 @@ import { getSessionUser } from './lib/auth';
 import { errorJson, html, redirect } from './lib/http';
 import { sendScheduledReminders } from './lib/scheduler';
 import { handleGoogleCallback, handleGoogleStart, handleLogout } from './routes/auth';
+import { handleAccount, handleExport } from './routes/account';
+import { handleAdminRewrap } from './routes/admin';
+import { handleDashboardScript } from './routes/assets';
 import { handleChannels } from './routes/channels';
 import { handleMe } from './routes/me';
 import { handleReminders } from './routes/reminders';
 import { handleSettings } from './routes/settings';
+import { handleStatus } from './routes/status';
 
 import views from './views/index';
 
@@ -17,6 +21,7 @@ function withSecurityHeaders(response: Response): Response {
 	headers.set('x-content-type-options', 'nosniff');
 	headers.set('referrer-policy', 'strict-origin-when-cross-origin');
 	headers.set('x-frame-options', 'DENY');
+	headers.set('permissions-policy', 'camera=(), microphone=(), geolocation=()');
 	return new Response(response.body, { status: response.status, headers });
 }
 
@@ -34,6 +39,10 @@ export default {
 			if (path === '/dashboard') {
 				if (!(await getSessionUser(env, request))) return redirect('/');
 				return withSecurityHeaders(html(views.dashboard, 200, NO_STORE));
+			}
+
+			if (path === '/dashboard.js') {
+				return handleDashboardScript();
 			}
 
 			if (path === '/privacy-policy') {
@@ -72,6 +81,22 @@ export default {
 
 			if (path === '/api/settings') {
 				return handleSettings(request, env);
+			}
+
+			if (path === '/api/status') {
+				return handleStatus(request, env);
+			}
+
+			if (path === '/api/account') {
+				return handleAccount(request, env);
+			}
+
+			if (path === '/api/account/export') {
+				return handleExport(request, env);
+			}
+
+			if (path === '/api/admin/rewrap-credentials') {
+				return handleAdminRewrap(request, env);
 			}
 
 			if (path.startsWith('/api/')) {

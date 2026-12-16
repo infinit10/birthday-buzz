@@ -3,16 +3,19 @@
 **BirthdayBuzz** is a Cloudflare Worker that keeps track of birthdays and sends
 reminders through messaging channels such as Telegram and WhatsApp.
 
-The project is being converted from a single-user deployment to a multi-tenant
-application where every user brings their own messaging credentials (BYOK).
+The application is multi-tenant: every user signs in with Google and brings
+their own messaging credentials (BYOK) for Telegram or WhatsApp.
 
 ## Features
 
-- Store birthday reminders in Cloudflare D1.
+- Store birthday reminders in Cloudflare D1 with isolated per-user data.
 - Send daily reminders through a pluggable messaging provider.
-- Per-user Telegram bot (BYOK) and Twilio WhatsApp (BYOK) channels.
-- Google sign-in, isolated per-user data and hourly per-timezone scheduling.
-- Encrypted-at-rest channel credentials with test sends.
+- Per-user Telegram bot (BYOK), Twilio WhatsApp and Meta WhatsApp Cloud channels.
+- Google sign-in, hourly per-timezone scheduling and delivery tracking.
+- Encrypted-at-rest channel credentials with test sends. Ciphertexts are bound
+  to their channel row with AES-GCM additional authenticated data, so a blob
+  copied to another row or tenant fails to decrypt.
+- Account data export, account deletion and a published privacy policy.
 
 ## Tech Stack
 
@@ -76,6 +79,11 @@ npm run db:migrate:local    # local D1
 npm run db:migrate:remote   # production D1
 ```
 
+`0001_initial_schema.sql` creates the multi-tenant tables,
+`0002_rate_limits.sql` adds the fixed-window rate-limit store used by the
+channel test and connect endpoints, and `0003_delivery_attempts.sql` adds
+the attempt counter used to retry transient delivery failures.
+
 ## Connecting Telegram (BYOK)
 
 1. Create a bot with [@BotFather](https://t.me/BotFather) and copy its token.
@@ -111,7 +119,39 @@ timezone, sends reminders whose month/day match the user's local date once the
 configured local send hour has arrived, and records each attempt in `deliveries`.
 A unique index on `(reminder_id, channel_id, local_date)` guarantees at most one
 message per reminder/channel/day, even if a run is retried or a DST transition
-repeats an hour.
+repeats an hour. Transient provider failures are retried on the next hourly run
+(up to three attempts for the day); non-retryable failures mark the channel
+invalid so it stops being used. If a cron invocation is delayed the reminder is
+sent on the first run after the configured hour, still only once that day.
+
+## Privacy and account data
+
+The dashboard links to `/privacy-policy`, which documents the data stored, the
+third-party providers involved and how credentials are protected.
+
+- **Export** downloads a JSON file containing the profile, reminders, channels
+  (without credentials) and up to 1000 recent delivery attempts.
+- **Delete account** removes the user, reminders, channels, encrypted
+  credentials, deliveries, OAuth links, sessions and rate-limit counters.
+- Channel test sends, connect attempts and Telegram chat discovery are
+  rate-limited in D1 to prevent runaway API usage.
+- Channel credentials are encrypted with AES-256-GCM. Each ciphertext is bound
+  to `(channel id, user id, type, recipient)` as additional authenticated data,
+  so copying a `credentials_enc` value between rows invalidates it. Payloads
+  use a versioned `v2.` format.
+- Channel credentials can be rotated without asking users to reconnect: set
+  `ENCRYPTION_KEY_PREVIOUS`, write with a new `ENCRYPTION_KEY`, then rewrap
+  existing rows.
+- Logs are emitted as single-line JSON with token/secret fields redacted.
+
+## Rotating the encryption key
+
+Channel credentials can be rotated without asking users to reconnect. Set the
+old key as `ENCRYPTION_KEY_PREVIOUS`, write new rows with `ENCRYPTION_KEY`, run
+the bulk rewrap endpoint, then remove the old key.
+
+See [docs/key-rotation.md](docs/key-rotation.md) for the full runbook, including
+rollout order, verification and rollback.
 
 ## Environment
 
@@ -120,6 +160,8 @@ repeats an hour.
 | `APP_BASE_URL` | Public origin used for OAuth redirects and cookie security |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth client |
 | `ENCRYPTION_KEY` | Base64 32-byte key used to encrypt channel credentials |
+| `ENCRYPTION_KEY_PREVIOUS` | Optional previous key, accepted only during rotation |
+| `ADMIN_TOKEN` | Optional bearer token for the credential rewrap endpoint |
 
 ## Deployment
 

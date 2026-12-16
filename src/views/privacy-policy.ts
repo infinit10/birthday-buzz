@@ -1,135 +1,124 @@
 /**
- * *********************************************************************************************************************************
- *  Privacy Policy Page (accessed via /privacy-policy)                                                                             *
- *  Cloudflare does not have support for bundling html content in its runtime, hence we store it as a string literal in a ts file  *
- *  which can then be imported and passed in directly to the Response context                                                      *
- * *********************************************************************************************************************************
+ * Privacy Policy page (accessed via /privacy-policy). Rendered from a string
+ * literal because the Worker runtime does not bundle standalone HTML files.
  */
+import { baseStyles, themeHead, themeToggleButton, themeToggleScript } from './theme';
+
+const brandMark = `<span class="brand-mark" aria-hidden="true">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-9Z"/><path d="M3 7h18v3H3z"/><path d="M12 7v13"/><path d="M12 7C9.5 7 8 5.7 8 4a2 2 0 0 1 4 0c0 1.7-1.5 3-4 3Z"/><path d="M12 7c2.5 0 4-1.3 4-3a2 2 0 0 0-4 0c0 1.7 1.5 3 4 3Z"/></svg>
+</span>`;
+
+const privacyStyles = `
+.legal-wrap {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: clamp(2rem, 5vw, 3.5rem) clamp(1rem, 4vw, 2rem) 4rem;
+}
+.legal-head { margin-bottom: 1.6rem; }
+.legal-head h1 { margin-top: 0.5rem; font-size: clamp(1.8rem, 4vw, 2.5rem); }
+.legal-head p { margin-top: 0.55rem; color: var(--muted); font-size: 0.9rem; }
+.legal-card { padding: clamp(1.2rem, 3vw, 2rem); }
+.legal-card h2:first-of-type { margin-top: 0; }
+`;
 
 export default `<!DOCTYPE html>
 <html lang="en">
-
 <head>
-  <meta charset="UTF-8">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="What BirthdayBuzz stores, how your data is processed, and the controls you have." />
   <title>Privacy Policy - BirthdayBuzz</title>
-  <style>
-    body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen,
-        Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
-      background-color: #eaf6ff;
-      color: #333;
-    }
-
-    header {
-      background-color: #007acc;
-      color: white;
-      padding: 16px 32px;
-      font-size: 1.5em;
-      position: fixed;
-      top: 0;
-      width: 100%;
-      z-index: 1000;
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-    }
-
-    .container {
-      margin: 100px auto 40px;
-      padding: 0 32px;
-      max-width: 800px;
-    }
-
-    h1,
-    h2 {
-      color: #005b99;
-    }
-
-    h1 {
-      margin-top: 0;
-    }
-
-    ul {
-      padding-left: 20px;
-    }
-
-    a {
-      color: #005b99;
-      text-decoration: none;
-    }
-
-    a:hover {
-      text-decoration: underline;
-    }
-
-    footer {
-      margin-top: 60px;
-      font-size: 0.9em;
-      text-align: center;
-      color: #666;
-    }
-  </style>
+  ${themeHead}
+  <style>${baseStyles}${privacyStyles}</style>
 </head>
-
 <body>
+  <a class="skip-link" href="#main">Skip to content</a>
 
-  <header>
-    Privacy Policy
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand" href="/">${brandMark}<span>BirthdayBuzz</span></a>
+      <div class="header-actions">
+        ${themeToggleButton}
+        <a class="btn btn-secondary btn-sm" href="/">Back to home</a>
+      </div>
+    </div>
   </header>
 
-  <div class="container">
-    <h1>Privacy Policy</h1>
-    <p><strong>Last updated:</strong> April 13, 2025</p>
+  <main id="main" class="legal-wrap">
+    <div class="legal-head">
+      <p class="eyebrow">Legal</p>
+      <h1>Privacy Policy</h1>
+      <p><strong>Last updated:</strong> December 14, 2026</p>
+    </div>
 
-    <p><strong>BirthdayBuzz</strong> is a lightweight application that connects with your Google Calendar to fetch
-      events and sends them to your configured Telegram bot. We are committed to protecting your privacy and ensuring
-      that your data remains secure.</p>
+    <article class="card legal-card prose">
+      <p><strong>BirthdayBuzz</strong> is a hosted birthday reminder service. You sign in with Google,
+        add the birthdays you care about, and connect your own messaging account so BirthdayBuzz can send you a reminder
+        on the day. This page explains what is stored, how it is processed and the controls you have.</p>
 
-    <h2>No Data Storage</h2>
-    <p>BirthdayBuzz does not store, log, or share any data. All operations are performed in-memory and data is processed
-      temporarily only for the purpose of fetching calendar events and sending them via Telegram.</p>
+      <h2>What We Store</h2>
+      <p>BirthdayBuzz stores only the data needed to run the service:</p>
+      <ul>
+        <li>Your Google account ID, e-mail address, display name and avatar URL.</li>
+        <li>The birthday reminders you create (name, month, day, optional year and notes).</li>
+        <li>Your timezone and preferred send hour.</li>
+        <li>The messaging channels you connect and a short history of delivery attempts.</li>
+        <li>A random session token, stored hashed, to keep you signed in.</li>
+      </ul>
 
-    <h2>User-Managed Cloudflare Worker</h2>
-    <p>The Cloudflare Worker that powers BirthdayBuzz is entirely managed by you, the individual user. This means:</p>
-    <ul>
-      <li>You deploy and control the worker on your own Cloudflare account.</li>
-      <li>All credentials, tokens, and configurations are handled within your private environment.</li>
-    </ul>
+      <h2>Messaging Credentials</h2>
+      <p>BirthdayBuzz uses a bring-your-own-key model. Telegram bot tokens, Twilio account credentials and Meta access
+        tokens that you provide are encrypted with AES-GCM before they are written to the database. They are decrypted
+        only to send a message you asked for, and they are never returned by the API or shown in the dashboard.</p>
 
-    <h2>What We Access</h2>
-    <p>BirthdayBuzz accesses only the following information:</p>
-    <ul>
-      <li>Calendar event data for the current day from your Google Calendar.</li>
-      <li>Your Telegram user ID (used only for sending messages via the Telegram Bot API).</li>
-    </ul>
+      <h2>What We Access</h2>
+      <p>Google sign-in requests only your basic profile (<code>openid</code>, <code>email</code> and
+        <code>profile</code> scopes). BirthdayBuzz does not read your Google Calendar or any other Google data.</p>
 
-    <h2>Authentication & Security</h2>
-    <p>BirthdayBuzz uses OAuth 2.0 to securely authenticate with your Google account. Your access tokens are stored
-      securely within your Cloudflare Worker environment and are never shared or exposed publicly.</p>
+      <h2>Third-Party Services</h2>
+      <p>Depending on the channels you connect, BirthdayBuzz sends messages through:</p>
+      <ul>
+        <li>Telegram Bot API (your own bot).</li>
+        <li>Twilio (your own account) for WhatsApp.</li>
+        <li>Meta WhatsApp Cloud API (your own app and phone number).</li>
+        <li>Google OAuth for sign-in and Cloudflare for hosting and storage.</li>
+      </ul>
+      <p>These providers receive the recipient identifier and the reminder text needed to deliver your message, and
+        process it under their own terms and privacy policies.</p>
 
-    <h2>Third-Party Services</h2>
-    <p>BirthdayBuzz relies on the following third-party services:</p>
-    <ul>
-      <li>Google Calendar API (to access your calendar events).</li>
-      <li>Telegram Bot API (to send event reminders to your bot).</li>
-    </ul>
+      <h2>Cookies</h2>
+      <p>BirthdayBuzz sets a single <code>bb_session</code> cookie. It is HTTP-only, SameSite=Lax, and used only to keep
+        you signed in. There are no advertising or analytics cookies.</p>
 
-    <h2>Your Consent</h2>
-    <p>By using BirthdayBuzz, you consent to the access and use of your Google Calendar and Telegram Bot solely for the
-      purposes described above. You retain full control over the deployment and operation of the Cloudflare Worker.</p>
+      <h2>Your Choices</h2>
+      <p>From the dashboard you can export a JSON copy of your reminders, channels and delivery history, or delete your
+        account. Deleting your account permanently removes your profile, reminders, channels, encrypted credentials,
+        delivery history and sessions.</p>
 
-    <h2>Changes to This Policy</h2>
-    <p>We may update this Privacy Policy from time to time. Significant changes will be communicated via the Telegram
-      bot or the hosted site.</p>
+      <h2>Security</h2>
+      <p>Traffic is served over HTTPS. Sessions are random tokens stored as SHA-256 hashes, state-changing requests are
+        checked for same-origin, and channel credentials are encrypted at rest. No system is perfectly secure, so please
+        use credentials scoped to this application where your provider allows it.</p>
 
-    <h2>Contact</h2>
-    <p>If you have any questions or concerns about this Privacy Policy, please contact us through the support channel
-      mentioned in the bot or this page.</p>
+      <h2>Changes to This Policy</h2>
+      <p>We may update this Privacy Policy from time to time. Significant changes will be communicated on the hosted site
+        or through the reminder channel you configured.</p>
 
-    <footer>
-      &copy; 2025 BirthdayBuzz. All rights reserved.
+      <h2>Contact</h2>
+      <p>If you have questions, want to exercise your data rights, or want your data removed, use the account controls
+        in the dashboard or contact us by opening an issue on the
+        <a href="https://github.com/infinit10/birthday-buzz/issues" target="_blank" rel="noopener noreferrer">BirthdayBuzz GitHub repository</a>.</p>
+    </article>
+
+    <footer class="site-footer" style="margin-top:1.5rem">
+      <span>&copy; 2026 BirthdayBuzz. All rights reserved.</span>
+      <div>
+        <a href="/">Home</a>
+        <a href="https://github.com/infinit10/birthday-buzz" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </div>
     </footer>
-  </div>
+  </main>
 
+  ${themeToggleScript}
 </body>
-
-</html>`
+</html>`;

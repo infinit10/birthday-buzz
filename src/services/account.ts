@@ -11,6 +11,7 @@ export interface AccountExport {
 		name: string | null;
 		timezone: string;
 		sendHour: number;
+		reminderTemplate: string | null;
 		createdAt: string;
 	};
 	reminders: unknown[];
@@ -70,6 +71,7 @@ export async function exportAccount(env: Env, user: UserRecord): Promise<Account
 			name: user.name,
 			timezone: user.timezone,
 			sendHour: user.send_hour,
+			reminderTemplate: user.reminder_template,
 			createdAt: user.created_at,
 		},
 		reminders: reminders.results ?? [],

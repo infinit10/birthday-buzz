@@ -195,15 +195,77 @@ const dashboardStyles = `
 .channel-grid .actions-row { grid-column: 1 / -1; }
 .settings-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) 140px auto;
+  grid-template-columns: minmax(0, 1.6fr) 140px;
   gap: 0.75rem;
   align-items: end;
   margin-top: 1.1rem;
 }
 .settings-hint { margin-top: 0.55rem; }
+.schedule-actions { align-items: center; justify-content: space-between; }
+.schedule-actions-primary { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-left: auto; }
 .actions-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .discover-row { display: flex; gap: 0.55rem; align-items: center; flex-wrap: wrap; }
 .discover-row select { max-width: 320px; }
+
+.app-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  transition: opacity 0.2s ease, visibility 0.2s ease;
+}
+.app-loader.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.app-loader-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.85rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.app-loader-spinner {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  animation: app-spin 0.8s linear infinite;
+}
+@keyframes app-spin {
+  to { transform: rotate(360deg); }
+}
+.app-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 210;
+  overflow: hidden;
+}
+.app-progress span {
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  animation: app-progress 1.1s ease-in-out infinite;
+}
+@keyframes app-progress {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(350%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-loader-spinner { animation-duration: 2.4s; }
+  .app-progress span { animation-duration: 2.4s; }
+}
 
 .data-list { list-style: none; margin: 1.1rem 0 0; padding: 0; display: grid; gap: 0.55rem; }
 .data-list li {
@@ -390,9 +452,18 @@ export default `<!DOCTYPE html>
   <title>Dashboard - BirthdayBuzz</title>
   ${themeHead}
   <style>${baseStyles}${dashboardStyles}</style>
+  <noscript><style>#app-loader { display: none !important; }</style></noscript>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
+
+  <div class="app-loader" id="app-loader" role="status" aria-live="polite">
+    <div class="app-loader-card">
+      <span class="app-loader-spinner" aria-hidden="true"></span>
+      <p>Loading your dashboard…</p>
+    </div>
+  </div>
+  <div class="app-progress" id="app-progress" hidden aria-hidden="true"><span></span></div>
 
   <header class="app-header">
     <div class="app-header-inner">
@@ -681,10 +752,6 @@ export default `<!DOCTYPE html>
               <option value="22">22:00</option><option value="23">23:00</option>
             </select>
           </label>
-          <div class="actions-row">
-            <button class="btn btn-primary" type="submit">Save schedule</button>
-            <button class="btn btn-ghost" type="button" id="schedule-cancel">Cancel</button>
-          </div>
           <label class="field wide">
             <span>Message template <span class="field-hint">optional</span></span>
             <textarea id="reminder-template" name="template" rows="4" maxlength="1000"></textarea>
@@ -693,8 +760,12 @@ export default `<!DOCTYPE html>
             Placeholders: <code>{name}</code>, <code>{month}</code>, <code>{day}</code>,
             <code>{year}</code>. Leave blank to use the default message.
           </p>
-          <div class="actions-row template-reset wide">
+          <div class="actions-row schedule-actions wide">
             <button class="btn btn-ghost btn-sm" type="button" id="template-reset">Reset to default</button>
+            <div class="schedule-actions-primary">
+              <button class="btn btn-primary" type="submit">Save schedule</button>
+              <button class="btn btn-ghost" type="button" id="schedule-cancel">Cancel</button>
+            </div>
           </div>
         </form>
         <p class="field-hint settings-hint" id="timezone-hint"></p>

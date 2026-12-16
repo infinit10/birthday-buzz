@@ -15,6 +15,7 @@ export interface UserRecord {
 	avatar_url: string | null;
 	timezone: string;
 	send_hour: number;
+	reminder_template: string | null;
 	created_at: string;
 	updated_at: string;
 	deleted_at: string | null;

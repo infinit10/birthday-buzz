@@ -195,12 +195,14 @@ const dashboardStyles = `
 .channel-grid .actions-row { grid-column: 1 / -1; }
 .settings-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) 140px auto;
+  grid-template-columns: minmax(0, 1.6fr) 140px;
   gap: 0.75rem;
   align-items: end;
   margin-top: 1.1rem;
 }
 .settings-hint { margin-top: 0.55rem; }
+.schedule-actions { align-items: center; justify-content: space-between; }
+.schedule-actions-primary { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-left: auto; }
 .actions-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .discover-row { display: flex; gap: 0.55rem; align-items: center; flex-wrap: wrap; }
 .discover-row select { max-width: 320px; }
@@ -681,10 +683,6 @@ export default `<!DOCTYPE html>
               <option value="22">22:00</option><option value="23">23:00</option>
             </select>
           </label>
-          <div class="actions-row">
-            <button class="btn btn-primary" type="submit">Save schedule</button>
-            <button class="btn btn-ghost" type="button" id="schedule-cancel">Cancel</button>
-          </div>
           <label class="field wide">
             <span>Message template <span class="field-hint">optional</span></span>
             <textarea id="reminder-template" name="template" rows="4" maxlength="1000"></textarea>
@@ -693,8 +691,12 @@ export default `<!DOCTYPE html>
             Placeholders: <code>{name}</code>, <code>{month}</code>, <code>{day}</code>,
             <code>{year}</code>. Leave blank to use the default message.
           </p>
-          <div class="actions-row template-reset wide">
+          <div class="actions-row schedule-actions wide">
             <button class="btn btn-ghost btn-sm" type="button" id="template-reset">Reset to default</button>
+            <div class="schedule-actions-primary">
+              <button class="btn btn-primary" type="submit">Save schedule</button>
+              <button class="btn btn-ghost" type="button" id="schedule-cancel">Cancel</button>
+            </div>
           </div>
         </form>
         <p class="field-hint settings-hint" id="timezone-hint"></p>

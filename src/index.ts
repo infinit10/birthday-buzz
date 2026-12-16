@@ -1,11 +1,12 @@
 import Env from './interfaces/env.interface';
-import { sendNotification } from './handler';
 import { getSessionUser } from './lib/auth';
 import { errorJson, html, redirect } from './lib/http';
+import { sendScheduledReminders } from './lib/scheduler';
 import { handleGoogleCallback, handleGoogleStart, handleLogout } from './routes/auth';
 import { handleChannels } from './routes/channels';
 import { handleMe } from './routes/me';
 import { handleReminders } from './routes/reminders';
+import { handleSettings } from './routes/settings';
 
 import views from './views/index';
 
@@ -69,6 +70,10 @@ export default {
 				return handleChannels(request, env);
 			}
 
+			if (path === '/api/settings') {
+				return handleSettings(request, env);
+			}
+
 			if (path.startsWith('/api/')) {
 				return errorJson('Not found', 404);
 			}
@@ -81,6 +86,6 @@ export default {
 	},
 
 	async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
-		ctx.waitUntil(sendNotification(env));
+		ctx.waitUntil(sendScheduledReminders(env));
 	},
 } satisfies ExportedHandler<Env>;

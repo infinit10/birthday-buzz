@@ -59,6 +59,8 @@ export default `<!DOCTYPE html>
     .channel-status { margin-top: 12px; font-size: .9em; color: var(--muted); }
     .channel-status.error { color: var(--danger); }
     .channel-status.success { color: #1e7b34; }
+    form.settings-form { display: grid; grid-template-columns: 2fr 1fr auto; gap: 10px; align-items: end; }
+    .field-hint { font-size: .78em; color: var(--muted); text-transform: none; letter-spacing: 0; }
     #toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: #1f3b4d; color: #fff; padding: 10px 18px; border-radius: 8px; opacity: 0; pointer-events: none; transition: opacity .25s ease; z-index: 10; }
     #toast.show { opacity: 1; }
     #toast.error { background: var(--danger); }
@@ -116,6 +118,37 @@ export default `<!DOCTYPE html>
 
       <ul class="reminder-list" id="reminder-list"></ul>
       <p class="empty" id="empty-state" hidden>No reminders yet. Add your first birthday above.</p>
+    </section>
+
+    <section>
+      <h2>Delivery schedule</h2>
+      <p class="hint">Reminders are sent once a day when the clock in your timezone reaches the selected hour.</p>
+      <form class="settings-form" id="settings-form" autocomplete="off">
+        <label>Timezone
+          <input id="timezone" name="timezone" placeholder="Asia/Kolkata" required />
+          <span class="field-hint" id="timezone-hint"></span>
+        </label>
+        <label>Send at
+          <select id="send-hour" name="sendHour" required>
+            <option value="0">00:00</option><option value="1">01:00</option>
+            <option value="2">02:00</option><option value="3">03:00</option>
+            <option value="4">04:00</option><option value="5">05:00</option>
+            <option value="6">06:00</option><option value="7">07:00</option>
+            <option value="8">08:00</option><option value="9">09:00</option>
+            <option value="10">10:00</option><option value="11">11:00</option>
+            <option value="12">12:00</option><option value="13">13:00</option>
+            <option value="14">14:00</option><option value="15">15:00</option>
+            <option value="16">16:00</option><option value="17">17:00</option>
+            <option value="18">18:00</option><option value="19">19:00</option>
+            <option value="20">20:00</option><option value="21">21:00</option>
+            <option value="22">22:00</option><option value="23">23:00</option>
+          </select>
+        </label>
+        <div class="form-actions">
+          <button class="primary" type="submit">Save schedule</button>
+        </div>
+      </form>
+      <div id="settings-status" class="channel-status"></div>
     </section>
 
     <section>
@@ -508,11 +541,55 @@ export default `<!DOCTYPE html>
       }
     });
 
+    const settingsForm = document.getElementById('settings-form');
+    const timezoneEl = document.getElementById('timezone');
+    const sendHourEl = document.getElementById('send-hour');
+    const timezoneHintEl = document.getElementById('timezone-hint');
+    const settingsStatusEl = document.getElementById('settings-status');
+
+    function setSettingsStatus(message, kind = '') {
+      settingsStatusEl.textContent = message || '';
+      settingsStatusEl.className = 'channel-status' + (kind ? ' ' + kind : '');
+    }
+
+    function applySettings(user) {
+      timezoneEl.value = user.timezone || 'UTC';
+      sendHourEl.value = String(user.sendHour ?? 8);
+
+      let detected = '';
+      try {
+        detected = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+      } catch (_) {
+        detected = '';
+      }
+      timezoneHintEl.textContent =
+        detected && detected !== timezoneEl.value ? 'Detected in this browser: ' + detected : '';
+    }
+
+    settingsForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      try {
+        const data = await api('/api/settings', {
+          method: 'PUT',
+          body: JSON.stringify({
+            timezone: timezoneEl.value.trim(),
+            sendHour: Number(sendHourEl.value),
+          }),
+        });
+        applySettings({ timezone: data.settings.timezone, sendHour: data.settings.sendHour });
+        setSettingsStatus('Schedule saved.', 'success');
+        toast('Schedule saved');
+      } catch (error) {
+        setSettingsStatus(error.message, 'error');
+      }
+    });
+
     async function init() {
       try {
         const me = await api('/api/me');
         document.getElementById('user-label').textContent =
           me.user.name ? me.user.name + ' (' + me.user.email + ')' : me.user.email;
+        applySettings(me.user);
         await Promise.all([loadReminders(), loadChannels()]);
       } catch (error) {
         toast(error.message, true);

@@ -109,9 +109,9 @@ async function processUser(
 }
 
 /**
- * Hourly entry point. Sends every birthday reminder that falls on the user's
- * local date, but only when their local hour matches their configured send hour.
- * Deliveries are unique per reminder/channel/day, so repeated runs are safe.
+ * Scheduled entry point. Sends every birthday reminder that falls on the user's
+ * local date, but only during their configured local send hour. Deliveries are
+ * unique per reminder/channel/day, so repeated runs within that hour are safe.
  */
 export async function sendScheduledReminders(
 	env: Env,
@@ -128,10 +128,11 @@ export async function sendScheduledReminders(
 
 		for (const user of users.results ?? []) {
 			const local = getLocalDateTime(user.timezone, now);
-			// Send at the configured local hour, or on the first run after it
-			// (covers DST jumps and delayed cron invocations). The deliveries
+			// Only send during the configured local hour. Catch-up logic would
+			// deliver at arbitrary later hours (for example 22:30 for an 08:00
+			// schedule) if the Worker missed earlier runs. The deliveries
 			// uniqueness index keeps this to one message per day.
-			if (local.hour < user.send_hour) continue;
+			if (local.hour !== user.send_hour) continue;
 
 			summary.usersProcessed += 1;
 			await processUser(env, user, local.date, local.month, local.day, summary);

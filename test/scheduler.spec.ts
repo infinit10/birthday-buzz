@@ -108,14 +108,37 @@ describe('multi-tenant scheduler', () => {
 		expect(sendMock).not.toHaveBeenCalled();
 	});
 
-	it('catches up on the first run after the send hour', async () => {
-		const userId = await addUser('catch-up@example.com', { timezone: 'UTC', sendHour: 7 });
-		await addReminder(userId, 'Catch Up', 12, 10);
+	it('does not send after the configured local send hour has passed', async () => {
+		const userId = await addUser('late@example.com', { timezone: 'UTC', sendHour: 7 });
+		await addReminder(userId, 'Late', 12, 10);
 		await addChannel(userId);
-		stubSend();
+		const sendMock = stubSend();
 
 		const summary = await sendScheduledReminders(testEnv, NOW);
-		expect(summary.sent).toBe(1);
+
+		expect(summary.usersProcessed).toBe(0);
+		expect(summary.sent).toBe(0);
+		expect(sendMock).not.toHaveBeenCalled();
+	});
+
+	it('sends at 08:00 Asia/Calcutta but not at 22:30 the same day', async () => {
+		const userId = await addUser('ist@example.com', {
+			timezone: 'Asia/Calcutta',
+			sendHour: 8,
+		});
+		await addReminder(userId, 'IST Friend', 12, 17);
+		await addChannel(userId);
+		const sendMock = stubSend();
+
+		// 17:00Z is 22:30 IST on Dec 17 — far outside the configured hour.
+		const late = await sendScheduledReminders(testEnv, new Date('2026-12-17T17:00:00Z'));
+		expect(late.sent).toBe(0);
+		expect(sendMock).not.toHaveBeenCalled();
+
+		// 02:30Z is exactly 08:00 IST on Dec 17.
+		const onTime = await sendScheduledReminders(testEnv, new Date('2026-12-17T02:30:00Z'));
+		expect(onTime).toEqual({ usersProcessed: 1, sent: 1, failed: 0, skipped: 0 });
+		expect(sendMock).toHaveBeenCalledTimes(1);
 	});
 
 	it('uses each user timezone to match the local date', async () => {

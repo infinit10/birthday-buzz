@@ -11,7 +11,7 @@ application where every user brings their own messaging credentials (BYOK).
 - Store birthday reminders in Cloudflare D1.
 - Send daily reminders through a pluggable messaging provider.
 - Per-user Telegram bot (BYOK); WhatsApp (BYOK) channels _(in progress)_.
-- Google sign-in, isolated per-user data and hourly per-timezone scheduling.
+- Google sign-in, isolated per-user data and timezone-aware scheduling.
 - Encrypted-at-rest channel credentials with test sends.
 
 ## Tech Stack
@@ -89,12 +89,15 @@ are never returned by the API.
 
 ## Scheduling
 
-The Worker runs hourly (`0 * * * *`). On each run it checks every user's
-timezone, sends reminders whose month/day match the user's local date once the
-configured local send hour has arrived, and records each attempt in `deliveries`.
-A unique index on `(reminder_id, channel_id, local_date)` guarantees at most one
-message per reminder/channel/day, even if a run is retried or a DST transition
-repeats an hour.
+The Worker runs every 15 minutes (`*/15 * * * *`). On each run it checks every
+user's timezone, sends reminders whose month/day match the user's local date only
+during the configured local send hour, and records each attempt in `deliveries`.
+Fifteen-minute runs cover timezones whose UTC offset includes minutes (for example
+Asia/Calcutta, UTC+05:30), so a reminder configured for 08:00 is sent at 08:00
+local time. A unique index on `(reminder_id, channel_id, local_date)` guarantees
+at most one message per reminder/channel/day, even if a run is retried or a DST
+transition repeats an hour. Runs outside the configured local hour do not send,
+so a missed run is never delivered late in the day.
 
 ## Environment
 
